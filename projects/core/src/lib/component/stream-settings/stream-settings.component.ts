@@ -1,6 +1,8 @@
 import {Component, Input, TemplateRef} from '@angular/core';
 import {StreamLayoutEditorComponent} from '../stream-layout-editor/stream-layout-editor.component';
 import {SettingsTab} from '../settings-panel/settings-panel.component';
+import {StreamMixerService} from '../../provider/stream-mixer.service';
+import {LobbyService} from '../../provider/lobby.service';
 
 @Component({
   selector: 'shig-stream-settings',
@@ -9,6 +11,26 @@ import {SettingsTab} from '../settings-panel/settings-panel.component';
   styleUrl: './stream-settings.component.scss',
 })
 export class StreamSettingsComponent {
+  qualityBusy = false;
+  qualityError = '';
+  constructor(public readonly mixer: StreamMixerService, private readonly lobby: LobbyService) {}
+
+  async setOutputQuality(value: string): Promise<void> {
+    if (this.mixer.outputLocked || this.qualityBusy || (value !== 'hd' && value !== 'fhd')) return;
+    this.qualityBusy = true;
+    this.mixer.outputChanging = true;
+    this.qualityError = '';
+    try {
+      await this.lobby.setStreamOutputQuality(value);
+      this.mixer.setOutputQuality(value);
+    } catch {
+      this.qualityError = 'Could not change livestream quality. Please try again.';
+    } finally {
+      this.qualityBusy = false;
+      this.mixer.outputChanging = false;
+    }
+  }
+
   @Input() centered = false;
   @Input() devicesEnabled = false;
   @Input() editorProvider?: () => StreamLayoutEditorComponent | undefined;

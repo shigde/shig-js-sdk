@@ -3,9 +3,8 @@ import {createLogger} from "./logger";
 import {SceneNode} from "../entities";
 import {StreamOverlayService} from "./stream-overlay.service";
 import {createStreamPlaceholder} from './stream-placeholder';
+import {STREAM_OUTPUT_PROFILES, StreamOutputQuality} from './stream-output-profile';
 
-const WIDTH = 1920;
-const HEIGHT = 1080;
 const DEFAULT_FPS = 30;
 
 type Tile = {
@@ -55,6 +54,38 @@ export class StreamMixerService {
   private canvasVideoTrack: CanvasCaptureMediaStreamTrack | undefined;
   private sceneChoice: SceneChoice | undefined;
   private pictureInPicture: PictureInPicture | undefined;
+  private outputQuality: StreamOutputQuality = this.readOutputQuality();
+
+  get quality(): StreamOutputQuality { return this.outputQuality; }
+  outputLocked = false;
+  outputChanging = false;
+
+  releaseOutputTrack(): void {
+    this.canvasVideoTrack?.stop();
+    this.canvasVideoTrack = undefined;
+  }
+
+  setOutputQuality(quality: StreamOutputQuality): void {
+    if (this.outputLocked || (quality !== 'hd' && quality !== 'fhd')) return;
+    this.outputQuality = quality;
+    try { localStorage.setItem('shig.livestream.outputQuality', quality); } catch { /* Storage may be unavailable. */ }
+    this.applyOutputSize();
+    this.render();
+  }
+
+  private readOutputQuality(): StreamOutputQuality {
+    try { return localStorage.getItem('shig.livestream.outputQuality') === 'fhd' ? 'fhd' : 'hd'; }
+    catch { return 'hd'; }
+  }
+
+  private applyOutputSize(): void {
+    if (!this.canvas) return;
+    const profile = STREAM_OUTPUT_PROFILES[this.outputQuality];
+    this.canvas.width = profile.width;
+    this.canvas.height = profile.height;
+    this.streamPlaceholder = undefined;
+    if (this.context) this.context.imageSmoothingEnabled = true;
+  }
 
   constructor(
     private overlays: StreamOverlayService,
@@ -66,8 +97,7 @@ export class StreamMixerService {
     this.img = image;
     this.logo = logo;
     this.streamPlaceholder = undefined;
-    this.canvas.width = WIDTH;
-    this.canvas.height = HEIGHT;
+    this.applyOutputSize();
     this.context = this.canvas.getContext('2d') as CanvasRenderingContext2D;
     this.context.imageSmoothingEnabled = true;
   }
@@ -89,8 +119,7 @@ export class StreamMixerService {
     this.overlays.clear();
     this.releaseAudio();
     this.stopRenderTimer();
-    this.canvasVideoTrack?.stop();
-    this.canvasVideoTrack = undefined;
+    this.releaseOutputTrack();
   };
 
   appendStream(videoId: string, name = 'Guest', id = videoId): void {
@@ -281,13 +310,13 @@ export class StreamMixerService {
     if (this.canvas === undefined) {
       return new MediaStream();
     }
+    this.releaseOutputTrack();
     const mixedStream = this.canvas.captureStream(0);
     this.canvasVideoTrack = mixedStream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined;
     if (this.canvasVideoTrack) {
       this.canvasVideoTrack.contentHint = 'motion';
     }
     this.startRenderTimer(fps);
-    this.render();
 
     const mixedAudioStream = this.getMixedAudioStream();
 
@@ -333,7 +362,6 @@ export class StreamMixerService {
     if (this.context === undefined) return;
     const ctx = this.context;
 
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.fillStyle = '#111';
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
@@ -492,7 +520,7 @@ export class StreamMixerService {
         || (theme === 'dark' ? '#343a40' : '#e9ecef');
       const foreground = style.getPropertyValue('--bs-secondary-color').trim()
         || (theme === 'dark' ? '#adb5bd' : '#6c757d');
-      this.streamPlaceholder = createStreamPlaceholder(WIDTH, HEIGHT, this.logo, background, foreground);
+      this.streamPlaceholder = createStreamPlaceholder(this.canvas!.width, this.canvas!.height, this.logo, background, foreground);
       this.streamPlaceholderTheme = theme;
     }
     ctx.drawImage(this.streamPlaceholder, tile.x, tile.y, tile.width, tile.height);

@@ -67,6 +67,11 @@ export class LobbyService {
     }
   }
 
+  public async setStreamOutputQuality(quality: 'hd' | 'fhd'): Promise<void> {
+    if (this.joining) throw new Error('Wait until joining the lobby has completed.');
+    await this.ingress?.setStreamOutputQuality(quality);
+  }
+
   public async replaceGuestStream(stream: MediaStream): Promise<void> {
     if (this.joining) {
       throw new Error('Wait until joining the lobby has completed before changing devices.');
