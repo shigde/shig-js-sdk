@@ -14,6 +14,19 @@
         <h3 class="settings-heading"><i class="bi bi-grid" aria-hidden="true"></i>Layout</h3>
         <div class="stream-layout-settings">
           <div class="settings-box">
+            <label class="d-block" for="stream-output-quality">Livestream quality</label>
+            <select id="stream-output-quality" class="form-select mt-2" #outputQuality
+                    [value]="mixer.quality" [disabled]="mixer.outputLocked || qualityBusy"
+                    (change)="setOutputQuality(outputQuality.value)">
+              <option value="hd">HD — 1280 × 720, 30 FPS</option>
+              <option value="fhd">Full HD — 1920 × 1080, 30 FPS</option>
+            </select>
+            @if (mixer.outputLocked) {
+              <small class="d-block mt-2 text-body-secondary">Stop the livestream to change livestream quality.</small>
+            }
+            @if (qualityError) { <small role="alert" class="text-danger">{{ qualityError }}</small> }
+          </div>
+          <div class="settings-box">
             <strong>Picture in picture</strong>
             <label class="d-block mt-2" for="scene-main-video">Main video</label>
             <select id="scene-main-video" class="form-select" [value]="editor?.savedMainVideoId ?? ''" #mainVideo

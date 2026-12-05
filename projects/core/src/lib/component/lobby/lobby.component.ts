@@ -98,6 +98,7 @@ export class LobbyComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
   }
   get state(): 'offline' | 'online' { return this.liveSince$.value === null ? 'offline' : 'online'; }
   set state(value: 'offline' | 'online') {
+    if (this.isHost) this.mixer.outputLocked = value === 'online' || this.liveActionBusy;
     if (value !== this.state) this.liveSince$.next(value === 'online' ? Date.now() : null);
   }
   liveActionBusy = false;
@@ -341,6 +342,7 @@ export class LobbyComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
           })
           .catch((error) => {
             this.log.error('Could not join lobby', error);
+            if (this.isHost) this.mixer.releaseOutputTrack();
             this.isInLobby = false;
 
             let reason = error.error?.message;
@@ -452,12 +454,15 @@ export class LobbyComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
   }
 
   start(saveReplay = false): void {
+    if (this.mixer.outputChanging) return;
     this.log.info('start', this.streamUuid, this.channelUuid);
     if (!this.liveActionBusy && this.streamUuid != undefined && this.channelUuid != undefined) {
       this.liveActionBusy = true;
+      this.mixer.outputLocked = true;
       this.lobbyService.startLiveStream(this.channelUuid, this.streamUuid)
         .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
           this.liveActionBusy = false;
+          this.mixer.outputLocked = this.state === 'online';
           this.cdr.markForCheck();
         }))
         .subscribe(response => {
@@ -476,6 +481,7 @@ export class LobbyComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
       this.lobbyService.stopLiveStream(this.channelUuid, this.streamUuid)
         .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
           this.liveActionBusy = false;
+          this.mixer.outputLocked = this.state === 'online';
           this.cdr.markForCheck();
         }))
         .subscribe(response => {
@@ -503,6 +509,7 @@ export class LobbyComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
         }
       } finally {
         await this.lobbyService.closeConnections();
+        if (this.isHost) this.mixer.releaseOutputTrack();
         this.isInLobby = false;
         if (!this.destroyed) this.presencePolling$.next(true);
         this.remoteMixedStream = undefined;

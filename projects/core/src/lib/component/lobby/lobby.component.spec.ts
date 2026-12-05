@@ -10,6 +10,7 @@ describe('Lobby setup and joining', () => {
   let component: LobbyComponent;
   let join: jasmine.Spy;
   let mixed: jasmine.Spy;
+  let releaseOutput: jasmine.Spy;
   let close: jasmine.Spy;
   let presence: jasmine.Spy;
   let status: BehaviorSubject<HostStatus | null>;
@@ -19,6 +20,7 @@ describe('Lobby setup and joining', () => {
     TestBed.configureTestingModule({providers: [{provide: SessionService, useValue: {getUser: () => of({uuid: 'guest'})}}, {provide: HttpClient, useValue: {post: (_url: string, body: {requests: {id: string}[]}) => presence().pipe(map((data: unknown) => ({results: body.requests.map(request => ({id: request.id, status: 200, data}))})))}}]});
     join = jasmine.createSpy('join').and.resolveTo();
     mixed = jasmine.createSpy('getMixedStream').and.returnValue(new MediaStream());
+    releaseOutput = jasmine.createSpy('releaseOutputTrack');
     close = jasmine.createSpy('closeConnections').and.resolveTo();
     presence = jasmine.createSpy('hostPresence').and.returnValue(of({data: false}));
     status = new BehaviorSubject<HostStatus | null>(null);
@@ -27,7 +29,7 @@ describe('Lobby setup and joining', () => {
       {getUserName: () => of('Guest')} as any,
       {} as any, {} as any,
       {join, closeConnections: close, leaveLobby: () => of(null), hostPresence: presence, hostStatus$: status} as any,
-      {getMixedStream: mixed} as any,
+      {getMixedStream: mixed, releaseOutputTrack: releaseOutput} as any,
       {} as any, {} as any, {} as any,
       TestBed.inject(PollingService),
       {onDestroy: (callback: () => void) => { destroyCallbacks.push(callback); return () => {}; }} as any,
@@ -94,6 +96,18 @@ describe('Lobby setup and joining', () => {
     expect(join).not.toHaveBeenCalled();
     expect(component.isJoining).toBeFalse();
   });
+
+  it('releases only the host canvas output when leaving', fakeAsync(() => {
+    component.isHost = true;
+    component.isInLobby = true;
+    void component.leaveCurrentLobby();
+    flushMicrotasks();
+    expect(releaseOutput).toHaveBeenCalledTimes(1);
+    component.isHost = false;
+    void component.leaveCurrentLobby();
+    flushMicrotasks();
+    expect(releaseOutput).toHaveBeenCalledTimes(1);
+  }));
 
   it('returns to waiting when the host leaves between polling and joining', fakeAsync(() => {
     join.and.rejectWith(new HttpErrorResponse({status: 409, error: '{"message":"Waiting for host"}'}));

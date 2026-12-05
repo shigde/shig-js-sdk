@@ -5,10 +5,15 @@ import {OverlayContainer, OverlayModule} from '@angular/cdk/overlay';
 import {SettingsPanelComponent} from '../settings-panel/settings-panel.component';
 import {StreamSettingsComponent} from './stream-settings.component';
 import {StreamLayoutEditorComponent} from '../stream-layout-editor/stream-layout-editor.component';
+import {StreamMixerService} from '../../provider/stream-mixer.service';
+import {LobbyService} from '../../provider/lobby.service';
 
 describe('Host stream settings', () => {
   it('keeps layout controls wired and places Guests last', async () => {
     TestBed.configureTestingModule({
+      providers: [{provide: StreamMixerService, useValue: {
+        quality: 'fhd', outputLocked: false, setOutputQuality: jasmine.createSpy('setOutputQuality'),
+      }}, {provide: LobbyService, useValue: {setStreamOutputQuality: async () => {}}}],
       declarations: [StreamSettingsComponent],
       imports: [CommonModule, OverlayModule, SettingsPanelComponent],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -27,6 +32,11 @@ describe('Host stream settings', () => {
     const container = TestBed.inject(OverlayContainer).getContainerElement();
     const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Layout', 'Overlay', 'Guests']);
+    const quality = container.querySelector<HTMLSelectElement>('#stream-output-quality')!;
+    quality.value = 'hd';
+    quality.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(TestBed.inject(StreamMixerService).setOutputQuality).toHaveBeenCalledWith('hd');
     container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     expect(editor.toggleLayoutEditMode).toHaveBeenCalled();
     container.querySelector<HTMLButtonElement>('.stream-layout-settings .btn')!.click();

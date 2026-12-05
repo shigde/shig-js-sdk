@@ -4,6 +4,7 @@ import {LobbyMedia, LobbyMediaEvent, LobbyMediaIndex, LobbyMediaPurpose, SdpMedi
 import {SdpParser} from './sdp-parser';
 import {extractPeerId} from './id-parser';
 import {createLogger} from './logger';
+import {STREAM_OUTPUT_PROFILES, StreamOutputQuality} from './stream-output-profile';
 
 
 export class WebrtcConnection extends EventEmitter<LobbyMediaEvent> {
@@ -74,7 +75,8 @@ export class WebrtcConnection extends EventEmitter<LobbyMediaEvent> {
 
         if (streamType === LobbyMediaPurpose.STREAM) {
           const transceiver = this.pc.addTransceiver(track, {
-            direction: 'sendonly'
+            direction: 'sendonly',
+            ...(track.kind === 'video' ? {sendEncodings: [this.streamEncoding(track)]} : {}),
           });
           transceiver.sender.setStreams(ms);
           senders.push(transceiver.sender);
@@ -90,7 +92,7 @@ export class WebrtcConnection extends EventEmitter<LobbyMediaEvent> {
               ...h264,
               ...codecs.filter(codec => codec.mimeType.toLowerCase() === 'video/rtx'),
             ]);
-            senderParameterUpdates.push(this.configureVideoSender(transceiver.sender));
+            senderParameterUpdates.push(this.configureVideoSender(transceiver.sender, true));
           }
 
           if (track.kind === 'audio') {
@@ -181,22 +183,41 @@ export class WebrtcConnection extends EventEmitter<LobbyMediaEvent> {
     }
   }
 
-  private async configureVideoSender(sender: RTCRtpSender): Promise<void> {
+  public async setStreamOutputQuality(quality: StreamOutputQuality): Promise<void> {
+    for (const sender of this.localSenders.get(LobbyMediaPurpose.STREAM) ?? []) {
+      if (sender.track?.kind !== 'video') continue;
+      const parameters = sender.getParameters();
+      parameters.encodings = parameters.encodings?.length ? parameters.encodings : [{}];
+      Object.assign(parameters.encodings[0], {
+        maxBitrate: STREAM_OUTPUT_PROFILES[quality].maxBitrate,
+        maxFramerate: 30, scaleResolutionDownBy: 1,
+      });
+      await sender.setParameters(parameters);
+    }
+  }
+
+  private async configureVideoSender(sender: RTCRtpSender, mixedStream = false): Promise<void> {
     const parameters = sender.getParameters();
     parameters.encodings = parameters.encodings?.length ? parameters.encodings : [{}];
     parameters.encodings[0] = {
       ...parameters.encodings[0],
-      maxBitrate: 10_000_000,
+      maxBitrate: mixedStream && sender.track ? this.streamEncoding(sender.track).maxBitrate : 10_000_000,
       maxFramerate: 30,
       scaleResolutionDownBy: 1,
     };
-    (parameters as any).degradationPreference = 'maintain-resolution';
+    (parameters as any).degradationPreference = mixedStream ? 'maintain-framerate' : 'maintain-resolution';
 
     try {
       await sender.setParameters(parameters);
     } catch (error) {
       this.log.warn('failed to configure video sender parameters', error);
     }
+  }
+
+  private streamEncoding(track: MediaStreamTrack): RTCRtpEncodingParameters {
+    const height = track.getSettings?.().height ?? 1080;
+    const profile = height <= 720 ? STREAM_OUTPUT_PROFILES.hd : STREAM_OUTPUT_PROFILES.fhd;
+    return {maxBitrate: profile.maxBitrate, maxFramerate: profile.fps, scaleResolutionDownBy: 1};
   }
 
   // Ice Gathering ----------------------------
