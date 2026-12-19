@@ -2,7 +2,7 @@ import {Injectable} from '@angular/core';
 import {HttpClient, HttpEventType, HttpHeaders} from '@angular/common/http';
 import {MessageService} from './message.service';
 import {filter, map, Observable, of, tap} from 'rxjs';
-import {ApiResponse, Stream, StreamPreview} from '../entities';
+import {ApiResponse, PlaybackDelay, Stream, StreamPreview} from '../entities';
 import {ParameterService} from './parameter.service';
 
 @Injectable({providedIn: 'root'})
@@ -61,6 +61,11 @@ export class StreamService {
       .pipe(
         map((resp) => this.castStreamResponse<Stream>(resp))
       );
+  }
+
+  setPlaybackDelay(uuid: string, playbackDelay: PlaybackDelay): Observable<ApiResponse<{playbackDelay: PlaybackDelay}>> {
+    return this.http.patch<ApiResponse<{playbackDelay: PlaybackDelay}>>(
+      `${this.params.API_PREFIX}/stream/${uuid}/playback`, {playbackDelay}, this.httpOptions);
   }
 
   /** PUT: update the stream on the server */

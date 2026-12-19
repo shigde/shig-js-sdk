@@ -1,4 +1,7 @@
-import {Component, Input, TemplateRef} from '@angular/core';
+import {firstValueFrom} from 'rxjs';
+import {PlaybackDelay} from '../../entities/stream';
+import {StreamService} from '../../provider/stream.service';
+import {Component, EventEmitter, Input, Output, TemplateRef} from '@angular/core';
 import {StreamLayoutEditorComponent} from '../stream-layout-editor/stream-layout-editor.component';
 import {SettingsTab} from '../settings-panel/settings-panel.component';
 import {StreamMixerService} from '../../provider/stream-mixer.service';
@@ -13,7 +16,7 @@ import {LobbyService} from '../../provider/lobby.service';
 export class StreamSettingsComponent {
   qualityBusy = false;
   qualityError = '';
-  constructor(public readonly mixer: StreamMixerService, private readonly lobby: LobbyService) {}
+  constructor(public readonly mixer: StreamMixerService, private readonly lobby: LobbyService, private readonly streams: StreamService) {}
 
   async setOutputQuality(value: string): Promise<void> {
     if (this.mixer.outputLocked || this.qualityBusy || (value !== 'hd' && value !== 'fhd')) return;
@@ -28,6 +31,27 @@ export class StreamSettingsComponent {
     } finally {
       this.qualityBusy = false;
       this.mixer.outputChanging = false;
+    }
+  }
+
+  @Input() playbackDelay: PlaybackDelay = 'auto';
+  @Output() playbackDelayChange = new EventEmitter<PlaybackDelay>();
+  readonly playbackDelays: PlaybackDelay[] = ['auto', '100ms', '200ms', '350ms', '500ms', '1s'];
+  playbackBusy = false;
+  playbackError = '';
+
+  async setPlaybackDelay(value: string): Promise<void> {
+    if (!this.streamUuid || this.playbackBusy || !this.playbackDelays.includes(value as PlaybackDelay)) return;
+    this.playbackBusy = true;
+    this.playbackError = '';
+    try {
+      const response = await firstValueFrom(this.streams.setPlaybackDelay(this.streamUuid, value as PlaybackDelay));
+      this.playbackDelay = response.data.playbackDelay;
+      this.playbackDelayChange.emit(this.playbackDelay);
+    } catch {
+      this.playbackError = 'Could not save playback latency. Please try again.';
+    } finally {
+      this.playbackBusy = false;
     }
   }
 

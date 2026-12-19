@@ -3,7 +3,10 @@ import {Weekday} from './weekday';
 import {ContentType} from './recorded-video';
 
 // #[serde(rename_all = "camelCase")]
+export type PlaybackDelay = 'auto' | '100ms' | '200ms' | '350ms' | '500ms' | '1s';
+
 export interface Stream {
+  playbackDelay?: PlaybackDelay;
   uuid: string;
   title: string;
   thumbnail: string;
@@ -29,6 +32,7 @@ export interface Stream {
 }
 
 export interface StreamPreview {
+  playbackDelay?: PlaybackDelay;
   type?: ContentType;
   sourceStreamUuid?: string | null;
   durationMs?: number | null;
