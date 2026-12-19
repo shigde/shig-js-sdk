@@ -27,6 +27,18 @@
             @if (qualityError) { <small role="alert" class="text-danger">{{ qualityError }}</small> }
           </div>
           <div class="settings-box">
+            <label class="d-block" for="stream-playback-delay">Viewer playback latency</label>
+            <select id="stream-playback-delay" class="form-select mt-2" #playback
+                    [value]="playbackDelay" [disabled]="playbackBusy || !streamUuid"
+                    (change)="setPlaybackDelay(playback.value)">
+              @for (delay of playbackDelays; track delay) {
+                <option [value]="delay">{{ delay === 'auto' ? 'Auto (recommended)' : delay }}</option>
+              }
+            </select>
+            <small class="d-block mt-2 text-body-secondary">Default for viewers when opening the stream. Lower values can cause playback interruptions.</small>
+            @if (playbackError) { <small role="alert" class="text-danger">{{ playbackError }}</small> }
+          </div>
+          <div class="settings-box">
             <strong>Picture in picture</strong>
             <label class="d-block mt-2" for="scene-main-video">Main video</label>
             <select id="scene-main-video" class="form-select" [value]="editor?.savedMainVideoId ?? ''" #mainVideo

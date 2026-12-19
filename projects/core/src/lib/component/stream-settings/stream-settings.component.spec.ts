@@ -1,3 +1,5 @@
+import {StreamService} from '../../provider/stream.service';
+import {of, throwError} from 'rxjs';
 import {CommonModule} from '@angular/common';
 import {CUSTOM_ELEMENTS_SCHEMA} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
@@ -11,7 +13,7 @@ import {LobbyService} from '../../provider/lobby.service';
 describe('Host stream settings', () => {
   it('keeps layout controls wired and places Guests last', async () => {
     TestBed.configureTestingModule({
-      providers: [{provide: StreamMixerService, useValue: {
+      providers: [{provide: StreamService, useValue: {}}, {provide: StreamMixerService, useValue: {
         quality: 'fhd', outputLocked: false, setOutputQuality: jasmine.createSpy('setOutputQuality'),
       }}, {provide: LobbyService, useValue: {setStreamOutputQuality: async () => {}}}],
       declarations: [StreamSettingsComponent],
@@ -51,5 +53,37 @@ describe('Host stream settings', () => {
     fixture.detectChanges();
     expect(container.querySelector('.settings-panel')).toBeNull();
     fixture.destroy();
+  });
+});
+
+
+describe('Stream playback latency', () => {
+  it('saves the viewer default and emits only the saved value', async () => {
+    const save = jasmine.createSpy().and.returnValue(of({data: {playbackDelay: '200ms'}}));
+    const component = new StreamSettingsComponent({} as StreamMixerService, {} as LobbyService,
+      {setPlaybackDelay: save} as unknown as StreamService);
+    component.streamUuid = 'stream-1';
+    const changed = jasmine.createSpy();
+    component.playbackDelayChange.subscribe(changed);
+    await component.setPlaybackDelay('200ms');
+    expect(save).toHaveBeenCalledWith('stream-1', '200ms');
+    expect(changed).toHaveBeenCalledWith('200ms');
+    expect(component.playbackDelay).toBe('200ms');
+  });
+
+  it('keeps the previous default if saving fails and rejects instant mode', async () => {
+    const save = jasmine.createSpy().and.returnValue(throwError(() => new Error('offline')));
+    const component = new StreamSettingsComponent({} as StreamMixerService, {} as LobbyService,
+      {setPlaybackDelay: save} as unknown as StreamService);
+    component.streamUuid = 'stream-1';
+    const changed = jasmine.createSpy();
+    component.playbackDelayChange.subscribe(changed);
+    await component.setPlaybackDelay('instant');
+    expect(save).not.toHaveBeenCalled();
+    await component.setPlaybackDelay('1s');
+    expect(component.playbackDelay).toBe('auto');
+    expect(changed).not.toHaveBeenCalled();
+    expect(component.playbackError).not.toBe('');
+    expect(component.playbackBusy).toBeFalse();
   });
 });
