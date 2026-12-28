@@ -37,6 +37,7 @@ export * from './weekday';
 
 
 export * from './admin-user';
+export * from './federation-follow-request';
 
 export * from './inbox-entry';
 export * from './device';

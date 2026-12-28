@@ -14,6 +14,7 @@ export * from './stream.service';
 export * from './stream-settings.service';
 export * from './stream-friend.service';
 export * from './user.service';
+export * from './federation.service';
 export * from './webrtc-connection';
 export * from './peertube.service';
 export * from './canvas_stream_mixer';
