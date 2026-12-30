@@ -18,4 +18,6 @@ export interface AdminUser {
 export interface AdminUserPage {
   users: AdminUser[];
   total: number;
+  /** All active users on the server, independent of search and pagination. */
+  active_total?: number;
 }

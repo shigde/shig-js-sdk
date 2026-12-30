@@ -10,7 +10,6 @@ import {DeviceInviteQrComponent} from '../device-invite-qr';
   standalone: true,
   imports: [DeviceInviteQrComponent],
   templateUrl: './device-management.component.html',
-  styleUrl: './device-management.component.scss',
 })
 export class DeviceManagementComponent implements OnInit {
   @Input() streamUuid?: string;

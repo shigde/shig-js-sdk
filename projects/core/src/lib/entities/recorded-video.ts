@@ -29,6 +29,7 @@ export type ContentType = 'stream' | 'video';
 
 /** Public, ready, published recorded video in preview lists. */
 export interface RecordedVideoPreview {
+  publishedAt?: string | null;
   uuid: string;
   type: 'video';
   sourceStreamUuid: string;

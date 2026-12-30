@@ -1,66 +1,81 @@
-<section aria-label="Devices">
-  @if (error) { <p class="text-danger mb-2" role="alert">{{ error }}</p> }
+<section class="device-management" aria-label="Stream devices">
+  @if (error) { <p class="device-management-error" role="alert">{{ error }}</p> }
   @if (loaded) {
-    <ul class="list-unstyled mb-0">
+    <ul class="device-list">
       @for (device of devices; track device.uuid) {
         <li class="device-row">
-          <div class="device-details">
-            <strong>{{ device.name }}</strong>
-            @if (!device.active) { <span class="text-body-secondary">Disabled</span> }
+          <div class="device-heading">
+            <h4 class="device-name">{{ device.name }}</h4>
+            <span class="badge device-state" [class.text-bg-success]="device.active" [class.text-bg-secondary]="!device.active">{{ device.active ? 'Active' : 'Disabled' }}</span>
           </div>
           <div class="device-actions">
             @if (streamUuid) {
-              <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="busy || !device.active"
+              <button type="button" class="btn btn-outline-primary" [disabled]="busy || !device.active"
                       (click)="invite(device)">Generate invitation code</button>
             }
-            <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="busy"
+            <button type="button" class="btn btn-outline-secondary" [disabled]="busy"
                     (click)="renameUuid = device.uuid; removeUuid = undefined">Rename</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="busy"
+            <button type="button" class="btn btn-outline-secondary" [disabled]="busy"
                     (click)="toggle(device)">{{ device.active ? 'Disable' : 'Enable' }}</button>
-            <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="busy"
+            <button type="button" class="btn btn-outline-danger" [disabled]="busy"
                     (click)="removeUuid = device.uuid; renameUuid = undefined">Remove</button>
           </div>
           @if (renameUuid === device.uuid) {
-            <form class="device-form" (submit)="$event.preventDefault(); rename(device, renameInput.value)">
-              <input #renameInput class="form-control" aria-label="New device name" [value]="device.name" maxlength="255" required>
-              <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy">Save</button>
-              <button type="button" class="btn btn-outline-secondary btn-sm" (click)="renameUuid = undefined">Cancel</button>
+            <form class="device-form device-editor" (submit)="$event.preventDefault(); rename(device, renameInput.value)">
+              <label class="device-field"><span>New device name</span>
+                <input #renameInput class="form-control" [value]="device.name" maxlength="255" required [disabled]="busy">
+              </label>
+              <div class="device-actions">
+                <button type="button" class="btn btn-outline-secondary" [disabled]="busy" (click)="renameUuid = undefined">Cancel</button>
+                <button type="submit" class="btn btn-primary" [disabled]="busy">Save changes</button>
+              </div>
             </form>
           }
           @if (removeUuid === device.uuid) {
-            <div class="device-confirm">
-              <span>Remove {{ device.name }} and revoke its access?</span>
-              <button type="button" class="btn btn-danger btn-sm" [disabled]="busy" (click)="remove(device)">Remove device</button>
-              <button type="button" class="btn btn-outline-secondary btn-sm" (click)="removeUuid = undefined">Cancel</button>
+            <div class="device-confirm device-editor">
+              <p class="device-description">Remove <strong>{{ device.name }}</strong> and revoke its access?</p>
+              <div class="device-actions">
+                <button type="button" class="btn btn-outline-secondary" [disabled]="busy" (click)="removeUuid = undefined">Cancel</button>
+                <button type="button" class="btn btn-danger" [disabled]="busy" (click)="remove(device)">Remove device</button>
+              </div>
             </div>
           }
           @if (invitation && invitation.device.uuid === device.uuid) {
             <div class="device-invite">
-              <strong>Invitation for {{ device.name }}</strong>
-              <span class="text-body-secondary">Scan with this device to join as a camera.</span>
+              <div class="device-subsection-heading">
+                <h5 class="device-subtitle">Invitation for {{ device.name }}</h5>
+                <p class="device-description">Scan with this device to join as a camera.</p>
+              </div>
               <shig-device-invite-qr [url]="invitation.url"></shig-device-invite-qr>
               <a [href]="invitation.url" target="_blank" rel="noopener noreferrer">Open invitation link</a>
-              <span class="text-body-secondary">The invitation can be used once within five minutes.</span>
+              <p class="device-description">The invitation can be used once within five minutes.</p>
             </div>
           }
         </li>
       } @empty {
-        <li class="text-body-secondary">No devices yet.</li>
+        <li class="device-management-message">No devices yet.</li>
       }
     </ul>
 
     @if (devices.length < 3) {
-      <form class="device-form device-add-form" (submit)="$event.preventDefault(); create(nameInput)">
-        <input #nameInput class="form-control" aria-label="Device name" placeholder="Device name" maxlength="255" required>
-        <button type="submit" class="btn btn-primary" [disabled]="busy">Add device</button>
-      </form>
+      <section class="device-add-section" aria-label="Add device">
+        <div class="device-subsection-heading">
+          <h4 class="device-subtitle">Add device</h4>
+          <p class="device-description">Register up to three streaming devices.</p>
+        </div>
+        <form class="device-form" (submit)="$event.preventDefault(); create(nameInput)">
+          <label class="device-field"><span>Device name</span>
+            <input #nameInput class="form-control" placeholder="e.g. Studio camera" maxlength="255" required [disabled]="busy">
+          </label>
+          <button type="submit" class="btn btn-primary" [disabled]="busy">Add device</button>
+        </form>
+      </section>
     } @else {
-      <p class="text-body-secondary mt-3 mb-0">All three device slots are in use.</p>
+      <p class="device-management-message device-limit-message">All three device slots are in use.</p>
     }
   } @else if (busy) {
-    <p class="text-body-secondary mb-0" role="status">Loading devices…</p>
+    <p class="device-management-message" role="status">Loading devices…</p>
   } @else {
-    <button type="button" class="btn btn-outline-secondary" (click)="load()">Retry</button>
+    <button type="button" class="btn btn-outline-secondary" (click)="load()">Try again</button>
   }
-
 </section>

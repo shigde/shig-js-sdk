@@ -14,7 +14,7 @@ describe('UserService admin accounts', () => {
   afterEach(() => http.verify());
 
   it('loads a page with a search and offset', () => {
-    const page = {users: [], total: 51};
+    const page = {users: [], total: 51, active_total: 84};
     service.getAdminUsers('channel', 50).subscribe(result => expect(result).toEqual(page));
     const request = http.expectOne(req => req.url === '/api/admin/users');
     expect(request.request.params.get('q')).toBe('channel');

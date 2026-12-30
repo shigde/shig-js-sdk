@@ -1,0 +1,37 @@
+// Shared device management appearance for Channel settings and the lobby.
+shig-device-management { display: block; min-width: 0; }
+.device-management {
+  min-width: 0;
+  .device-list { display: grid; gap: 1.5rem; list-style: none; padding: 0; margin: 0; }
+  .device-row { display: grid; gap: 1rem; min-width: 0; }
+  .device-heading { display: grid; grid-template-columns: minmax(0, 1fr) var(--settings-control-column, auto); align-items: center; gap: var(--settings-control-gap, 1rem); padding-bottom: .75rem; border-bottom: 1px solid var(--bs-border-color); }
+  .device-name { margin: 0; min-width: 0; font-size: 1rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+  .device-state { justify-self: center; max-width: 100%; font-size: .8125rem; font-weight: 500; border-radius: var(--bs-border-radius); }
+  .device-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; min-width: 0; }
+  .device-actions .btn { width: var(--settings-control-column, auto); max-width: 100%; justify-self: center; font-size: .875rem; }
+  .device-form { display: grid; grid-template-columns: minmax(0, 1fr) var(--settings-control-column, auto); align-items: end; gap: var(--settings-control-gap, 1rem); min-width: 0; }
+  .device-form > .btn { width: var(--settings-control-column, auto); justify-self: center; max-width: 100%; }
+  .device-editor.device-form > .device-field, .device-editor.device-form > .device-actions { grid-column: 1 / -1; }
+  .device-field { display: grid; gap: .375rem; min-width: 0; margin: 0; font-size: .875rem; font-weight: 600; }
+  .device-field .form-control { min-width: 0; width: 100%; }
+  .device-editor { padding-top: 1rem; border-top: 1px solid var(--bs-border-color); }
+  .device-confirm { display: grid; gap: 1rem; }
+  .device-add-section { display: grid; gap: 1rem; margin-top: 1.5rem; }
+  .device-subsection-heading { padding-bottom: .75rem; border-bottom: 1px solid var(--bs-border-color); }
+  .device-subtitle { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.4; }
+  .device-description { margin: .375rem 0 0; color: var(--bs-secondary-color); font-size: .875rem; font-weight: 400; line-height: 1.6; overflow-wrap: anywhere; }
+  .device-confirm > .device-description { margin: 0; }
+  .device-management-message { margin: 0; color: var(--bs-secondary-color); font-size: .875rem; line-height: 1.6; }
+  .device-management-error { margin: 0 0 1rem; color: var(--bs-danger-text-emphasis); font-size: .875rem; line-height: 1.6; }
+  .device-limit-message { margin-top: 1.5rem; }
+  .device-invite { display: grid; justify-items: start; gap: 1rem; min-width: 0; }
+  .device-invite .device-subsection-heading { width: 100%; }
+  .device-invite shig-device-invite-qr { display: block; max-width: 100%; }
+  .device-invite a { overflow-wrap: anywhere; }
+  @media (max-width: 575.98px) {
+    .device-form > .device-field { grid-column: 1 / -1; }
+    .device-form > .btn { grid-column: 2; }
+    .device-actions { display: grid; grid-template-columns: minmax(0, 1fr) var(--settings-control-column, minmax(0, 1fr)); align-items: stretch; }
+    .device-actions > .btn:last-child:nth-child(odd) { grid-column: 2; }
+  }
+}
