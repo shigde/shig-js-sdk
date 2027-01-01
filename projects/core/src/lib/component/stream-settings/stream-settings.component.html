@@ -1,8 +1,9 @@
 <button cdkOverlayOrigin #origin="cdkOverlayOrigin" type="button"
         class="nav-icon-button secondary icon stream-settings-trigger" title="Stream Settings"
+        [class.stream-settings-trigger-compact]="compactTrigger"
         [attr.aria-label]="newReplay ? 'Stream Settings, new replay' : 'Stream Settings'"
         [attr.aria-expanded]="open" [attr.aria-controls]="settings.panelId" (click)="setOpen(!open)">
-  <i class="bi bi-sliders" aria-hidden="true"></i>
+  <i class="bi" [class.bi-three-dots-vertical]="compactTrigger" [class.bi-sliders]="!compactTrigger" aria-hidden="true"></i>
   @if (newReplay) { <span class="settings-notification-dot" aria-hidden="true"></span> }
 </button>
 <shig-settings-panel #settings [origin]="origin" [centered]="centered" [open]="open" (openChange)="setOpen($event)"
@@ -10,85 +11,118 @@
   @if (open) {
     @switch (activeTab) {
       @case ('layout') {
-        <section class="settings-section" aria-label="Layout">
-        <h3 class="settings-heading"><i class="bi bi-grid" aria-hidden="true"></i>Layout</h3>
-        <div class="stream-layout-settings">
-          <div class="settings-box">
-            <label class="d-block" for="stream-output-quality">Livestream quality</label>
-            <select id="stream-output-quality" class="form-select mt-2" #outputQuality
-                    [value]="mixer.quality" [disabled]="mixer.outputLocked || qualityBusy"
-                    (change)="setOutputQuality(outputQuality.value)">
-              <option value="hd">HD — 1280 × 720, 30 FPS</option>
-              <option value="fhd">Full HD — 1920 × 1080, 30 FPS</option>
-            </select>
-            @if (mixer.outputLocked) {
-              <small class="d-block mt-2 text-body-secondary">Stop the livestream to change livestream quality.</small>
-            }
-            @if (qualityError) { <small role="alert" class="text-danger">{{ qualityError }}</small> }
-          </div>
-          <div class="settings-box">
-            <label class="d-block" for="stream-playback-delay">Viewer playback latency</label>
-            <select id="stream-playback-delay" class="form-select mt-2" #playback
-                    [value]="playbackDelay" [disabled]="playbackBusy || !streamUuid"
-                    (change)="setPlaybackDelay(playback.value)">
-              @for (delay of playbackDelays; track delay) {
-                <option [value]="delay">{{ delay === 'auto' ? 'Auto (recommended)' : delay }}</option>
-              }
-            </select>
-            <small class="d-block mt-2 text-body-secondary">Default for viewers when opening the stream. Lower values can cause playback interruptions.</small>
-            @if (playbackError) { <small role="alert" class="text-danger">{{ playbackError }}</small> }
-          </div>
-          <div class="settings-box">
-            <strong>Picture in picture</strong>
-            <label class="d-block mt-2" for="scene-main-video">Main video</label>
-            <select id="scene-main-video" class="form-select" [value]="editor?.savedMainVideoId ?? ''" #mainVideo
-                    (change)="editor!.setPictureInPictureSlot('main', mainVideo.value)">
-              <option value="">Choose slot</option>
-              @for (slot of editor?.sceneSlots ?? []; track $index) {
-                <option [value]="slot.id" [disabled]="slot.id === editor?.savedInsetVideoId"
-                        [selected]="slot.id === editor?.savedMainVideoId">{{ slot.label }}</option>
-              }
-            </select>
-            <label class="d-block mt-2" for="scene-inset-video">Small video</label>
-            <select id="scene-inset-video" class="form-select" [value]="editor?.savedInsetVideoId ?? ''" #insetVideo
-                    (change)="editor!.setPictureInPictureSlot('inset', insetVideo.value)">
-              <option value="">Choose slot</option>
-              @for (slot of editor?.sceneSlots ?? []; track $index) {
-                <option [value]="slot.id" [disabled]="slot.id === editor?.savedMainVideoId"
-                        [selected]="slot.id === editor?.savedInsetVideoId">{{ slot.label }}</option>
-              }
-            </select>
-          </div>
-          <label class="settings-box form-check form-switch d-flex align-items-center justify-content-between gap-3">
-            <span class="form-check-label">Edit layout</span>
-            <input class="form-check-input" type="checkbox" role="switch"
-                   [checked]="editor?.layoutEditMode" [disabled]="!editor?.ready"
-                   (change)="editor?.toggleLayoutEditMode()">
-          </label>
-          <div class="settings-box">
-            <button class="btn btn-outline-primary w-100" type="button" [disabled]="!editor?.ready"
-                    (click)="editor?.resetTileLayout()"><i class="bi bi-grid" aria-hidden="true"></i> Reset Tile Grid</button>
-          </div>
+        <div class="settings-card-stack">
+          <section class="settings-card" aria-label="Picture in picture">
+            <header class="settings-card-header">
+              <h3>Picture in picture</h3>
+              <p>Choose the main video and the smaller inset.</p>
+            </header>
+            <div class="settings-card-body">
+              <label class="d-block" for="scene-main-video">Main video</label>
+              <select id="scene-main-video" class="form-select" [value]="editor?.savedMainVideoId ?? ''" #mainVideo
+                      (change)="editor!.setPictureInPictureSlot('main', mainVideo.value)">
+                <option value="">Choose slot</option>
+                @for (slot of editor?.sceneSlots ?? []; track $index) {
+                  <option [value]="slot.id" [disabled]="slot.id === editor?.savedInsetVideoId"
+                          [selected]="slot.id === editor?.savedMainVideoId">{{ slot.label }}</option>
+                }
+              </select>
+              <label class="d-block mt-2" for="scene-inset-video">Small video</label>
+              <select id="scene-inset-video" class="form-select" [value]="editor?.savedInsetVideoId ?? ''" #insetVideo
+                      (change)="editor!.setPictureInPictureSlot('inset', insetVideo.value)">
+                <option value="">Choose slot</option>
+                @for (slot of editor?.sceneSlots ?? []; track $index) {
+                  <option [value]="slot.id" [disabled]="slot.id === editor?.savedMainVideoId"
+                          [selected]="slot.id === editor?.savedInsetVideoId">{{ slot.label }}</option>
+                }
+              </select>
+            </div>
+          </section>
+          <section class="settings-card" aria-label="Edit layout">
+            <header class="settings-card-header">
+              <h3>Edit layout</h3>
+              <p>Move and resize video tiles on the stage.</p>
+            </header>
+            <div class="settings-card-body">
+              <label class="form-check form-switch d-flex align-items-center justify-content-between gap-3 ps-0 mb-0">
+              <span class="form-check-label">Enable layout editing</span>
+              <input class="form-check-input m-0 flex-shrink-0" type="checkbox" role="switch"
+                     [checked]="editor?.layoutEditMode" [disabled]="!editor?.ready"
+                     (change)="editor?.toggleLayoutEditMode()">
+              </label>
+            </div>
+          </section>
+          <section class="settings-card" aria-label="Tile grid">
+            <header class="settings-card-header">
+              <h3>Tile grid</h3>
+              <p>Restore the default placement of video tiles.</p>
+            </header>
+            <div class="settings-card-body">
+              <button class="btn btn-outline-primary" type="button" [disabled]="!editor?.ready"
+                      (click)="editor?.resetTileLayout()"><i class="bi bi-grid" aria-hidden="true"></i> Reset Tile Grid</button>
+            </div>
+          </section>
         </div>
-        </section>
+      }
+      @case ('stream') {
+        <div class="settings-card-stack">
+          <section class="settings-card" aria-label="Livestream quality">
+            <header class="settings-card-header">
+              <h3>Livestream quality</h3>
+              <p>Choose the resolution sent to viewers.</p>
+            </header>
+            <div class="settings-card-body">
+              <select id="stream-output-quality" aria-label="Livestream quality" class="form-select" #outputQuality
+                      [value]="mixer.quality" [disabled]="mixer.outputLocked || qualityBusy"
+                      (change)="setOutputQuality(outputQuality.value)">
+                <option value="hd">HD — 1280 × 720, 30 FPS</option>
+                <option value="fhd">Full HD — 1920 × 1080, 30 FPS</option>
+              </select>
+              @if (mixer.outputLocked) {
+                <small class="d-block mt-2 text-body-secondary">Stop the livestream to change livestream quality.</small>
+              }
+              @if (qualityError) { <small role="alert" class="text-danger">{{ qualityError }}</small> }
+            </div>
+          </section>
+          <section class="settings-card" aria-label="Viewer playback latency">
+            <header class="settings-card-header">
+              <h3>Viewer playback latency</h3>
+              <p>Default for viewers when opening the stream. Lower values can cause playback interruptions.</p>
+            </header>
+            <div class="settings-card-body">
+              <select id="stream-playback-delay" aria-label="Viewer playback latency" class="form-select" #playback
+                      [value]="playbackDelay" [disabled]="playbackBusy || !streamUuid"
+                      (change)="setPlaybackDelay(playback.value)">
+                @for (delay of playbackDelays; track delay) {
+                  <option [value]="delay">{{ delay === 'auto' ? 'Auto (recommended)' : delay }}</option>
+                }
+              </select>
+              @if (playbackError) { <small role="alert" class="text-danger">{{ playbackError }}</small> }
+            </div>
+          </section>
+          <ng-container [ngTemplateOutlet]="recordingPreferenceTemplate ?? null"></ng-container>
+        </div>
       }
       @case ('overlay') {
-        <section class="settings-section" aria-label="Overlays">
-          <h3 class="settings-heading settings-heading-overlay"><i class="bi bi-layers" aria-hidden="true"></i>Overlays</h3>
-          <shig-stream-overlay-menu></shig-stream-overlay-menu>
-        </section>
+        <shig-stream-overlay-menu></shig-stream-overlay-menu>
       }
       @case ('guests') {
-        <section class="settings-section" aria-label="Guests">
-          <h3 class="settings-heading settings-heading-guests"><i class="bi bi-person-plus" aria-hidden="true"></i>Guests</h3>
-          <div class="settings-box"><app-stream-friends [streamUuid]="streamUuid" [userUuid]="userUuid"></app-stream-friends></div>
+        <section class="settings-card" aria-label="Guests">
+          <header class="settings-card-header">
+            <h3><i class="bi bi-person-plus" aria-hidden="true"></i>Guests</h3>
+            <p>Invite people to join the stream lobby.</p>
+          </header>
+          <div class="settings-card-body"><app-stream-friends [streamUuid]="streamUuid" [userUuid]="userUuid"></app-stream-friends></div>
         </section>
       }
       @case ('videos') { <ng-container [ngTemplateOutlet]="videosTemplate ?? null"></ng-container> }
       @case ('devices') {
-        <section class="settings-section" aria-label="Devices">
-          <h3 class="settings-heading settings-heading-overlay"><i class="bi bi-camera-video" aria-hidden="true"></i>Devices</h3>
-          <div class="settings-box"><shig-device-management [streamUuid]="streamUuid"></shig-device-management></div>
+        <section class="settings-card" aria-label="Devices">
+          <header class="settings-card-header">
+            <h3><i class="bi bi-camera-video" aria-hidden="true"></i>Devices</h3>
+            <p>Connect and manage devices for this stream.</p>
+          </header>
+          <div class="settings-card-body"><shig-device-management [streamUuid]="streamUuid"></shig-device-management></div>
         </section>
       }
     }

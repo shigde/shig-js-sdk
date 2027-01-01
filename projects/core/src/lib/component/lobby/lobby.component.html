@@ -6,61 +6,6 @@
     </button>
   }
 </ng-template>
-<ng-template #hostPreviewControls>
-  @if (isInLobby) {
-    <div class="lobby-preview-start" [class.is-collapsed]="startPanelCollapsed" [class.is-live]="state === 'online'">
-      <div class="lobby-preview-panel">
-        <div class="lobby-preview-actions">
-          @if (!startPanelCollapsed && state === 'online') {
-            @let isRecording = recordingControls?.recording?.status === 'recording';
-            <div class="lobby-record-row">
-              <span class="text-danger">Record</span>
-              @if (isRecording && (recordingElapsed$ | async); as elapsed) {
-                <span class="lobby-record-elapsed">{{ elapsed }}</span>
-              }
-              <button type="button" class="btn btn-outline-danger lobby-record-button"
-                      [disabled]="liveActionBusy || !recordingControls?.canToggleRecording"
-                      [attr.aria-label]="isRecording ? 'Stop recording' : 'Start recording'"
-                      [attr.title]="isRecording ? 'Stop recording' : 'Start recording'"
-                      (click)="recordingControls?.toggleRecording()">
-                <i class="bi" [class.bi-stop-fill]="isRecording" [class.bi-record-fill]="!isRecording" aria-hidden="true"></i>
-              </button>
-            </div>
-          } @else if (!startPanelCollapsed) {
-            <label class="lobby-record-row form-check form-switch justify-content-between mb-0 text-danger">
-              <span>Record</span>
-              <input #replayOption type="checkbox" role="switch" class="form-check-input ms-0 mt-0"
-                     [checked]="saveReplay" [disabled]="liveActionBusy"
-                     (change)="saveReplay = replayOption.checked">
-            </label>
-          }
-          @if (state === 'online') {
-            <button type="button" class="btn btn-outline-danger lobby-stream-action" [disabled]="liveActionBusy"
-                    (click)="requestAction('stop')">
-              <i class="bi bi-stop-fill" aria-hidden="true"></i> Stop livestream
-            </button>
-          } @else {
-            <button type="button" class="btn btn-outline-primary lobby-stream-action" (click)="requestAction('start')"
-                    [disabled]="liveActionBusy || !(hasMediaStreamSet$ | async)">
-              <i class="bi bi-play-fill" aria-hidden="true"></i> Start livestream
-            </button>
-          }
-        </div>
-        <button type="button" class="btn lobby-preview-toggle"
-                [class.btn-outline-secondary]="!startPanelCollapsed"
-                [class.btn-outline-primary]="startPanelCollapsed && state === 'offline'"
-                [class.btn-outline-danger]="startPanelCollapsed && state === 'online'"
-                [attr.aria-expanded]="!startPanelCollapsed"
-                [attr.aria-label]="startPanelCollapsed ? 'Expand menu' : 'Collapse menu'"
-                [attr.title]="startPanelCollapsed ? 'Expand menu' : 'Collapse menu'"
-                (click)="startPanelCollapsed = !startPanelCollapsed">
-          <i class="bi" [class.bi-chevron-up]="startPanelCollapsed"
-             [class.bi-chevron-down]="!startPanelCollapsed" aria-hidden="true"></i>
-        </button>
-      </div>
-    </div>
-  }
-</ng-template>
 <ng-template #videosContent>
   <ng-container [ngTemplateOutlet]="recordingControls?.panel ?? null"></ng-container>
 </ng-template>
@@ -92,25 +37,19 @@
               <span class="lobby-status-line" aria-hidden="true">
                 <span class="lobby-live-dot"></span>
                 <span class="lobby-status-label">{{ state === 'online' ? 'LIVE' : 'Offline' }}</span>
-                @if (state === 'online' && recordingControls?.recording?.status === 'recording') {
-                  <span class="lobby-recording-label">REC</span>
+                @if (liveElapsed$ | async; as elapsed) {
+                  <span class="lobby-live-elapsed">{{ elapsed }}</span>
                 }
               </span>
-              @if (liveElapsed$ | async; as elapsed) {
-                <span class="lobby-live-elapsed" aria-hidden="true">{{ elapsed }}</span>
+              @if (state === 'online' && recordingControls?.recording?.status === 'recording') {
+                <span class="lobby-status-line lobby-recording-line" aria-hidden="true">
+                  <span class="lobby-status-label">REC</span>
+                  @if (recordingElapsed$ | async; as elapsed) {
+                    <span class="lobby-live-elapsed">{{ elapsed }}</span>
+                  }
+                </span>
               }
             </span>
-            <!-- join -->
-            @if (!isInLobby) {
-              <button class="btn btn-primary nav-icon-button icon" title="Join Lobby" aria-label="Join Lobby" (click)="join()" [disabled]="!(hasMediaStreamSet$ | async) || isJoining || isDeviceLoading || (!isHost && !hostPresent)">
-                @if (isJoining) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }
-                <svg xmlns="http://www.w3.org/2000/svg" height="48" viewBox="0 -960 960 960" width="48" fill="currentColor">
-                  <path
-                    d="M824.941-305Q802-305 786-321.042 770-337.083 770-360v-100q0-22.917 16.059-38.958 16.059-16.042 39-16.042T864-498.958q16 16.041 16 38.958v100q0 22.917-16.059 38.958-16.059 16.042-39 16.042ZM810-160v-66q-51-8-85-43.5T690-355h30q2 42 32.5 71t72.5 29q42 0 72.5-29t32.5-71h30q-1 50-35 85.5t-85 43.957V-160h-30ZM399-500q-67 0-108.5-41.5T249-650q0-67 41.5-108.5T399-800q7 0 19 1.5t22 3.5q-26 31-38.5 66.5T389-650q0 43 12.5 78.5T440-505q-11.05 2.778-22.525 3.889Q406-500 399-500ZM40-160v-94q0-37 17.5-63t51.5-45q39-22 98-37.5T340-423q-65 31-90.5 75T224-254v94H40Zm559-340q-63 0-106.5-43.5T449-650q0-63 43.5-106.5T599-800q63 0 106.5 43.5T749-650q0 63-43.5 106.5T599-500Zm0-60q38 0 64-26.438 26-26.437 26-63.562 0-38-26-64t-63.5-26q-37.5 0-64 26T509-650.5q0 37.5 26.438 64Q561.875-560 599-560ZM284-160v-94q0-35 18.5-63.5T353-360q47-21 108.5-40.5T599-420q5 0 13.5.5t14.5.5q-6 15-10 29.5t-6 29.5h-12q-72 0-124 16.5T377-306q-16 8-24.5 21.5T344-254v34h304q11 16 26 31.5t35 28.5H284Zm315-490Zm0 430Z"/>
-                </svg>
-                <span class="lobby-action-label">Join Lobby</span>
-              </button>
-            }
           </div>
         </div>
       </div>
@@ -136,8 +75,7 @@
 
 
         @if (isHost) {
-            <shig-stream-leayout-editor [basePath]="basePath" [streamUuid]="streamUuid" [inLobby]="isInLobby"
-                                        [previewControls]="hostPreviewControls"></shig-stream-leayout-editor>
+            <shig-stream-leayout-editor [basePath]="basePath" [streamUuid]="streamUuid" [inLobby]="isInLobby"></shig-stream-leayout-editor>
         } @else if (!isInLobby && setupPreview) {
           <div class="lobby-setup-preview">
             <ng-container [ngTemplateOutlet]="setupPreview" [ngTemplateOutletContext]="{ $implicit: stream, live: state === 'online' }"></ng-container>
@@ -156,43 +94,200 @@
           </div>
         }
     </div>
-    <div class="lobby-toolbar" role="group" aria-label="Lobby settings and exit">
-      <div class="lobby-toolbar-settings">
-        @if (isHost && isInLobby) {
-          <shig-stream-settings [playbackDelay]="stream?.playbackDelay ?? 'auto'"
-                                (playbackDelayChange)="stream.playbackDelay = $event" [centered]="true" [editorProvider]="getStreamLayoutEditor" [streamUuid]="streamUuid"
-                                [videosTemplate]="videosContent" [devicesEnabled]="isInLobby"
-                                [userUuid]="userUuid ?? undefined"></shig-stream-settings>
-        }
-
-        <!-- Device settings -->
-        <button class="nav-icon-button secondary icon" title="Device Settings" aria-label="Device Settings" (click)="toggleSettings()" [disabled]="isDeviceLoading || isJoining">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" height="48" viewBox="0 -960 960 960"
-            width="48">
+    @if (isHost && audioMixerOpen) {
+      <section id="lobby-audio-mixer" class="lobby-audio-mixer" #audioMixer aria-label="Audio controls"
+               [class.lobby-audio-detached]="mixerDetached"
+               [style.left.px]="mixerDetached ? null : mixerPosition?.left"
+               [style.top.px]="mixerDetached ? null : mixerPosition?.top"
+               [style.bottom]="!mixerDetached && mixerPosition ? 'auto' : null">
+        <div class="lobby-audio-titlebar">
+          <div class="lobby-audio-handle" (pointerdown)="startMixerMove($event, audioMixer)"
+               (pointermove)="moveMixer($event, audioMixer)" (pointerup)="endMixerMove()"
+               (pointercancel)="endMixerMove()" (lostpointercapture)="endMixerMove()">
+            <i class="bi bi-grip-vertical" aria-hidden="true"></i> Audio
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="mixerDetached ? dockMixer() : detachMixer(audioMixer)">{{ mixerDetached ? 'Dock' : 'Detach' }}</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Close audio controls" (click)="closeMixer()"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+        @if (audioMixerError) { <p class="lobby-audio-error" role="alert">{{ audioMixerError }}</p> }
+        @let channels = mixer.getAudioChannels();
+        <div class="lobby-audio-channels">
+          <section class="lobby-audio-channel lobby-audio-master" aria-label="Livestream output" [class.lobby-audio-selected]="mixer.listeningTo === 'livestream'">
+            <label class="lobby-audio-select">
+              <input type="radio" name="lobby-audio-listening" [checked]="mixer.listeningTo === 'livestream'"
+                     [disabled]="!mixer.audioOutput" (change)="selectMixerSource('livestream')">
+              <span>Livestream</span>
+            </label>
+            <div class="lobby-audio-strip-controls">
+              @if (mixer.audioOutput; as output) {
+                <app-audio-meter [stream]="output" [segments]="12" orientation="vertical" theme="light"></app-audio-meter>
+              }
+              <label title="Livestream output volume"><i class="bi bi-broadcast" aria-hidden="true"></i>
+              <input #streamOutput type="range" class="lobby-audio-fader" aria-label="Livestream output volume"
+                     aria-orientation="vertical" min="0" max="1" step="0.01" [value]="mixer.streamOutput"
+                     (input)="mixer.setStreamOutput(streamOutput.valueAsNumber)">
+              </label>
+              <label title="Headphone volume"><i class="bi bi-headphones" aria-hidden="true"></i>
+                <input #streamHeadphones type="range" class="lobby-audio-fader" aria-orientation="vertical"
+                       aria-label="Livestream headphone volume" min="0" max="1" step="0.01"
+                       [value]="mixer.monitorOutput" (input)="mixer.setMonitorOutput(streamHeadphones.valueAsNumber)">
+              </label>
+            </div>
+          </section>
+          @for (channel of channels; track channel.id) {
+              <section class="lobby-audio-channel" [attr.aria-label]="channel.name" [class.lobby-audio-selected]="mixer.listeningTo === channel.id">
+                <label class="lobby-audio-select" [title]="channel.name">
+                  <input type="radio" name="lobby-audio-listening" [checked]="mixer.listeningTo === channel.id"
+                         [disabled]="!channel.canListen" (change)="selectMixerSource(channel.id)">
+                  <span>{{ channel.name }}</span>
+                </label>
+                <div class="lobby-audio-strip-controls">
+                  <app-audio-meter [stream]="channel.stream" [segments]="12" orientation="vertical" theme="light"></app-audio-meter>
+                  <label title="Stream volume"><i class="bi bi-broadcast" aria-hidden="true"></i>
+                  <input #gain type="range" class="lobby-audio-fader" aria-orientation="vertical" min="0" max="2" step="0.01"
+                         [value]="channel.volume" [attr.aria-label]="channel.name + ' stream volume'"
+                         (input)="mixer.setVolume(channel.id, gain.valueAsNumber)">
+                  </label>
+                  <label title="Headphone volume"><i class="bi bi-headphones" aria-hidden="true"></i>
+                    <input #monitor type="range" class="lobby-audio-fader" aria-orientation="vertical" min="0" max="2" step="0.01"
+                           [value]="channel.monitor" [attr.aria-label]="channel.name + ' headphone volume'"
+                           (input)="mixer.setMonitorVolume(channel.id, monitor.valueAsNumber)">
+                  </label>
+                </div>
+                <div class="lobby-audio-strip-actions">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" [attr.aria-pressed]="channel.muted"
+                          [attr.title]="channel.muted ? 'Unmute stream audio' : 'Mute stream audio'" [attr.aria-label]="'Mute stream audio for ' + channel.name" (click)="mixer.toggleAudioMute(channel.id)">
+                    <i class="bi" [class.bi-mic-mute]="channel.muted" [class.bi-mic]="!channel.muted" aria-hidden="true"></i>
+                  </button>
+                  @if (channel.audioOnly) {
+                    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="mixer.removeAudioInput(channel.id)" title="Remove audio source" aria-label="Remove audio source"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                  }
+                </div>
+              </section>
+          }
+          @for (slot of audioSourceSlots; track slot) {
+            @if (slot >= channels.length) {
+              <button type="button" class="lobby-audio-empty-slot" [disabled]="!mixer.audioOutput || audioInputPending"
+                      aria-label="Add microphone" (click)="addMixerInput()">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                
+              </button>
+            }
+          }
+          @if (channels.length >= audioSourceSlots.length) {
+            <button type="button" class="lobby-audio-empty-slot" [disabled]="!mixer.audioOutput || audioInputPending"
+                    aria-label="Add microphone" (click)="addMixerInput()"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+          }
+        </div>
+      </section>
+    }
+    @if (!isInLobby) {
+      <div class="lobby-toolbar lobby-toolbar-entry">
+        <button class="btn btn-primary lobby-join-button" title="Join Lobby" aria-label="Join Lobby" (click)="join()" [disabled]="!(hasMediaStreamSet$ | async) || isJoining || isDeviceLoading || (!isHost && !hostPresent)">
+          @if (isJoining) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }
+          <svg xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 -960 960 960" width="20" fill="currentColor">
             <path
-              d="M797-80H557q-17 0-28.5-11.5T517-120v-240q0-17 11.5-28.5T557-400h240q17 0 28.5 11.5T837-360v80l80-80v240l-80-80v80q0 17-11.5 28.5T797-80ZM480-480Zm.101-130q-53.899 0-92 38.071Q350-533.857 350-480q0 43 24 76t62 47v-68q-11-9-18.5-24.5T410-480q0-29.167 20.382-49.583Q450.765-550 479.882-550 509-550 529-529.875 549-509.75 549-481h60q0-54-37.5-91.5T480.101-610ZM388-80l-20-126q-19-7-40-19t-37-25l-118 54-93-164 108-79q-2-9-2.5-20.5T185-480q0-9 .5-20.5T188-521L80-600l93-164 118 54q16-13 37-25t40-18l20-127h184l20 126q19 7 40.5 18.5T669-710l118-54 93 164-108 77q1 10 1.5 21.5t.5 20.5h-60q0-20-2-35.5t-6-30.5l94-69-40-72-106 46q-23-26-52-43.5T538-708l-14.413-112H436l-14 112q-34 7-63.5 24T306-642l-106-46-40 72 94 69q-4 17-6.5 33.5T245-480q0 17.391 2.5 33.696Q250-430 254-413l-94 69 40 72 106-46q26 26 59.5 43.5T436-249v169h-48Z"/>
+              d="M824.941-305Q802-305 786-321.042 770-337.083 770-360v-100q0-22.917 16.059-38.958 16.059-16.042 39-16.042T864-498.958q16 16.041 16 38.958v100q0 22.917-16.059 38.958-16.059 16.042-39 16.042ZM810-160v-66q-51-8-85-43.5T690-355h30q2 42 32.5 71t72.5 29q42 0 72.5-29t32.5-71h30q-1 50-35 85.5t-85 43.957V-160h-30ZM399-500q-67 0-108.5-41.5T249-650q0-67 41.5-108.5T399-800q7 0 19 1.5t22 3.5q-26 31-38.5 66.5T389-650q0 43 12.5 78.5T440-505q-11.05 2.778-22.525 3.889Q406-500 399-500ZM40-160v-94q0-37 17.5-63t51.5-45q39-22 98-37.5T340-423q-65 31-90.5 75T224-254v94H40Zm559-340q-63 0-106.5-43.5T449-650q0-63 43.5-106.5T599-800q63 0 106.5 43.5T749-650q0 63-43.5 106.5T599-500Zm0-60q38 0 64-26.438 26-26.437 26-63.562 0-38-26-64t-63.5-26q-37.5 0-64 26T509-650.5q0 37.5 26.438 64Q561.875-560 599-560ZM284-160v-94q0-35 18.5-63.5T353-360q47-21 108.5-40.5T599-420q5 0 13.5.5t14.5.5q-6 15-10 29.5t-6 29.5h-12q-72 0-124 16.5T377-306q-16 8-24.5 21.5T344-254v34h304q11 16 26 31.5t35 28.5H284Zm315-490Zm0 430Z"/>
           </svg>
+          <span class="lobby-action-label">Join Lobby</span>
         </button>
       </div>
-      @if (isInLobby) {
-        <button type="button" class="btn btn-outline-secondary lobby-leave-button"
+    } @else {
+      <div class="lobby-toolbar lobby-toolbar-actions" role="group" aria-label="Lobby controls">
+        @if (isHost) {
+          @let isLive = state === 'online';
+          @let isRecording = isLive && recordingControls?.recording?.status === 'recording';
+          <div class="lobby-broadcast-controls" role="group" aria-label="Audio and broadcast">
+            <button type="button" class="btn btn-sm btn-outline-secondary lobby-audio-trigger" aria-controls="lobby-audio-mixer"
+                    aria-label="Audio mixer" title="Audio mixer"
+                    [attr.aria-expanded]="audioMixerOpen" (click)="audioMixerOpen ? closeMixer() : audioMixerOpen = true">
+              <i class="bi bi-volume-up" aria-hidden="true"></i> <span class="lobby-compact-label">Audio</span>
+            </button>
+            <div class="lobby-broadcast-pair">
+              <button type="button" class="btn btn-sm lobby-broadcast-action" [class.btn-primary]="!isLive"
+                      [class.btn-danger]="isLive" [class.is-live]="isLive"
+                      [disabled]="liveActionBusy || (!isLive && !(hasMediaStreamSet$ | async))"
+                      (click)="recordOptionsOpen = false; requestAction(isLive ? 'stop' : 'start')">
+                <span class="lobby-go-live"><i class="bi bi-play-fill" aria-hidden="true"></i> Go live</span>
+                <span class="lobby-end-stream"><i class="bi bi-stop-fill" aria-hidden="true"></i> End stream</span>
+              </button>
+              @if (isRecording) {
+                <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Stop recording" title="Stop recording"
+                        [disabled]="liveActionBusy || !recordingControls?.canToggleRecording"
+                        (click)="recordingControls?.toggleRecording()">
+                  <i class="bi bi-record-fill text-danger" aria-hidden="true"></i> Stop
+                </button>
+              } @else if (isLive) {
+                <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Start recording"
+                        [disabled]="liveActionBusy || !recordingControls?.canToggleRecording"
+                        (click)="recordingControls?.toggleRecording()">
+                  <i class="bi bi-record-fill" aria-hidden="true"></i> Rec
+                </button>
+              } @else {
+                <button type="button" class="btn btn-sm btn-outline-secondary lobby-record-options-trigger" cdkOverlayOrigin #recordOrigin="cdkOverlayOrigin"
+                        aria-label="Recording options" [attr.aria-expanded]="recordOptionsOpen"
+                        [attr.aria-controls]="recordOptionsOpen ? 'lobby-record-options' : null"
+                        (click)="recordOptionsOpen = !recordOptionsOpen">
+                  <i class="bi bi-chevron-up" aria-hidden="true"></i> Rec
+                </button>
+                <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="recordOrigin"
+                             [cdkConnectedOverlayOpen]="recordOptionsOpen"
+                             [cdkConnectedOverlayPositions]="recordOptionsPositions"
+                             (overlayOutsideClick)="!recordOrigin.elementRef.nativeElement.contains($event.target) && (recordOptionsOpen = false)"
+                             (overlayKeydown)="$event.key === 'Escape' && (recordOptionsOpen = false)">
+                  <section id="lobby-record-options" class="lobby-record-options" aria-label="Recording options">
+                    <h2>Recording</h2>
+                    <label class="form-check">
+                      <input #replayOption type="checkbox" class="form-check-input"
+                             [checked]="saveReplay" [disabled]="liveActionBusy"
+                             (change)="saveReplay = replayOption.checked">
+                      Record this livestream
+                    </label>
+                    <small>Recording starts when you go live.</small>
+                  </section>
+                </ng-template>
+              }
+            </div>
+            <shig-stream-settings [playbackDelay]="stream?.playbackDelay ?? 'auto'"
+                                  (playbackDelayChange)="stream.playbackDelay = $event" [centered]="true" [compactTrigger]="true" [editorProvider]="getStreamLayoutEditor" [streamUuid]="streamUuid"
+                                  [videosTemplate]="videosContent"
+                                  [recordingPreferenceTemplate]="recordingControls?.recordingPreference" [devicesEnabled]="isInLobby"
+                                  [userUuid]="userUuid ?? undefined"></shig-stream-settings>
+          </div>
+        }
+        <div class="lobby-toolbar-secondary">
+          <button type="button" class="btn btn-sm btn-outline-secondary lobby-leave-button"
+                aria-label="Leave lobby" title="Leave lobby"
                 [disabled]="isHost && state === 'online'" (click)="requestAction('leave')">
-          <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Leave lobby
-        </button>
-      }
-    </div>
+          <i class="bi bi-box-arrow-right" aria-hidden="true"></i> <span class="lobby-compact-label">Leave lobby</span>
+          </button>
+        </div>
+      </div>
+    }
     </div>
   </div>
 }
+
+<ng-template #previewDeviceSettings>
+  <button type="button" class="guest-device-settings" title="Camera and microphone settings"
+          aria-label="Camera and microphone settings" (click)="toggleSettings()"
+          [disabled]="isDeviceLoading || isJoining">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" width="22" height="22"
+         viewBox="0 -960 960 960" aria-hidden="true">
+      <path d="M797-80H557q-17 0-28.5-11.5T517-120v-240q0-17 11.5-28.5T557-400h240q17 0 28.5 11.5T837-360v80l80-80v240l-80-80v80q0 17-11.5 28.5T797-80ZM480-480Zm.101-130q-53.899 0-92 38.071Q350-533.857 350-480q0 43 24 76t62 47v-68q-11-9-18.5-24.5T410-480q0-29.167 20.382-49.583Q450.765-550 479.882-550 509-550 529-529.875 549-509.75 549-481h60q0-54-37.5-91.5T480.101-610ZM388-80l-20-126q-19-7-40-19t-37-25l-118 54-93-164 108-79q-2-9-2.5-20.5T185-480q0-9 .5-20.5T188-521L80-600l93-164 118 54q16-13 37-25t40-18l20-127h184l20 126q19 7 40.5 18.5T669-710l118-54 93 164-118 86q2 8 2.5 16.5T765-481h-60q0-14-2-29.5t-6-30.5l104-76-39-69-116 50q-20-22-47-38t-57-24l-16-122h-92l-16 122q-32 8-57.5 24T313-636l-115-50-39 69 103 76q-8 15-12.5 30t-4.5 31q0 16 4.5 31t12.5 30l-103 76 39 69 115-50q22 22 48 38t58 24l16 122h35v60h-82Z"/>
+    </svg>
+  </button>
+</ng-template>
 
 <!-- Right Side -->
 <div class="right-side">
   <div class="guest-container shadow rounded-1 border text-body">
     <div class="guest-header border-bottom rounded-top-1 bg-body">
-      <span>{{ isInLobby ? 'Guests' : 'Your preview' }}</span>
+      <span>{{ isHost ? 'Video Streams' : (isInLobby ? 'Guests' : 'Your preview') }}</span>
     </div>
     <shig-guest-list
       [localGuest$]="localGuest$"
+      [deviceSettingsTemplate]="previewDeviceSettings"
       [istHost]="isHost"
       (activateLobbyMediaStreamEvent)="addLobbyMediaStream($event)"
       (deactivateLobbyMediaStreamEvent)="removeLobbyMediaStream($event)"

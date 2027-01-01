@@ -8,6 +8,7 @@ import {
   Input,
   OnInit,
   Output,
+  TemplateRef,
   ViewChild,
   ViewEncapsulation
 } from '@angular/core';
@@ -33,6 +34,7 @@ export class GuestListComponent implements OnInit {
   @Output() activateLobbyMediaStreamEvent = new EventEmitter<LobbyMediaStream>();
   @Output() deactivateLobbyMediaStreamEvent = new EventEmitter<LobbyMediaStream>();
   @Input() localGuest$!: Observable<any>;
+  @Input() deviceSettingsTemplate?: TemplateRef<unknown>;
   @Input() istHost: boolean = false;
 
   @ViewChild(GuestListDirective, {static: true}) shigGuestList!: GuestListDirective;
@@ -79,10 +81,13 @@ export class GuestListComponent implements OnInit {
       this.ref.detectChanges();
       return;
     }
-    const componentRef = this.shigGuestList.viewContainerRef.createComponent<GuestComponent>(GuestComponent);
+    const componentRef = this.shigGuestList.viewContainerRef.createComponent(GuestComponent, {
+      index: isLocal ? 0 : undefined,
+    });
     componentRef.instance.media = lobbyMediaStream;
 
     componentRef.instance.isLocal = isLocal;
+    if (isLocal) componentRef.instance.deviceSettingsTemplate = this.deviceSettingsTemplate;
     componentRef.instance.onHost = this.istHost;
     componentRef.instance.activateGuestStreamCbk = (g: LobbyMediaStream) => this.activateLobbyMediaStreamEvent.emit(g);
     componentRef.instance.deactivateGuestStreamCbk = (g: LobbyMediaStream) => this.deactivateLobbyMediaStreamEvent.emit(g);

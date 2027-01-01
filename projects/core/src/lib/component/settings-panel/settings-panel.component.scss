@@ -86,5 +86,11 @@ h2 { margin: 0; font-size: 18px; font-weight: 600; }
 }
 .settings-panel-tab:hover { color: var(--bs-body-color, #343a40); }
 .settings-panel-tab:focus-visible { outline-offset: -3px; }
-.settings-panel-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 16px; }
+.settings-panel-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 16px;
+  background: var(--bs-tertiary-bg);
+}
 button:focus-visible { outline: 2px solid var(--bs-primary, #8dcaff); outline-offset: 2px; }

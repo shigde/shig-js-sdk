@@ -11,7 +11,7 @@ import {StreamMixerService} from '../../provider/stream-mixer.service';
 import {LobbyService} from '../../provider/lobby.service';
 
 describe('Host stream settings', () => {
-  it('keeps layout controls wired and places Guests last', async () => {
+  it('keeps layout controls wired and separates stream settings', async () => {
     TestBed.configureTestingModule({
       providers: [{provide: StreamService, useValue: {}}, {provide: StreamMixerService, useValue: {
         quality: 'fhd', outputLocked: false, setOutputQuality: jasmine.createSpy('setOutputQuality'),
@@ -33,20 +33,24 @@ describe('Host stream settings', () => {
     await fixture.whenStable();
     const container = TestBed.inject(OverlayContainer).getContainerElement();
     const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Layout', 'Overlay', 'Guests']);
+    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Stream', 'Layout', 'Overlay', 'Guests']);
+    expect(container.querySelector('#stream-playback-delay')).not.toBeNull();
     const quality = container.querySelector<HTMLSelectElement>('#stream-output-quality')!;
     quality.value = 'hd';
     quality.dispatchEvent(new Event('change'));
     await fixture.whenStable();
     expect(TestBed.inject(StreamMixerService).setOutputQuality).toHaveBeenCalledWith('hd');
-    container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
-    expect(editor.toggleLayoutEditMode).toHaveBeenCalled();
-    container.querySelector<HTMLButtonElement>('.stream-layout-settings .btn')!.click();
-    expect(editor.resetTileLayout).toHaveBeenCalled();
     tabs[1].click();
     fixture.detectChanges();
-    expect(container.querySelector('shig-stream-overlay-menu')).not.toBeNull();
+    expect(container.querySelector('#stream-output-quality')).toBeNull();
+    container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    expect(editor.toggleLayoutEditMode).toHaveBeenCalled();
+    container.querySelector<HTMLButtonElement>('[aria-label="Tile grid"] .btn')!.click();
+    expect(editor.resetTileLayout).toHaveBeenCalled();
     tabs[2].click();
+    fixture.detectChanges();
+    expect(container.querySelector('shig-stream-overlay-menu')).not.toBeNull();
+    tabs[3].click();
     fixture.detectChanges();
     expect(container.querySelector('app-stream-friends')).not.toBeNull();
     container.querySelector<HTMLButtonElement>('.settings-panel-close')!.click();

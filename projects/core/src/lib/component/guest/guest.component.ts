@@ -3,7 +3,7 @@ import {
   Component, ElementRef,
   HostBinding,
   Input,
-  OnDestroy, ViewChild,
+  OnDestroy, TemplateRef, ViewChild,
   ViewEncapsulation
 } from '@angular/core';
 import {LobbyMediaStream} from '../../entities';
@@ -17,8 +17,7 @@ import '@material/web/switch/switch';
   templateUrl: './guest.component.html',
   styleUrls: [
     './../../../../assets/scss/lobby.scss',
-    './../../../../assets/scss/styles.scss',
-    './guest.component.scss'
+    './../../../../assets/scss/styles.scss'
   ],
   encapsulation: ViewEncapsulation.None,
   standalone: false
@@ -33,12 +32,10 @@ export class GuestComponent implements AfterViewInit, OnDestroy {
   @Input('media') media!: LobbyMediaStream;
   @Input('onHost') onHost!: boolean;
   @Input('isLocal') isLocal!: boolean;
+  @Input() deviceSettingsTemplate?: TemplateRef<unknown>;
 
   public audioMuted = false;
   public cameraMuted = false;
-  public mixVolume = 1;
-  public audioMixerOpen = false;
-  readonly audioSettingsTabs = [{id: 'audio', label: 'Audio', icon: 'bi-volume-up'}];
   private muteSub: Subscription;
   private readonly log = createLogger('GuestComponent');
 
@@ -105,7 +102,15 @@ export class GuestComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  get audioButtonMuted(): boolean {
+    return this.audioMuted || (this.onHost && this.mixer.isAudioMuted?.(`video-${this.media?.streamId}`));
+  }
+
   toggleMuteAudio() {
+    if (this.onHost && this.media?.streamId) {
+      this.mixer.toggleAudioMute(`video-${this.media.streamId}`);
+      return;
+    }
     this.audioMuted = !this.audioMuted;
     const audio = this.media.stream?.getAudioTracks()[0];
     if (!!audio && this.isLocal) {
@@ -122,28 +127,13 @@ export class GuestComponent implements AfterViewInit, OnDestroy {
     const isSelected = this.isSelected();
     if (isSelected) {
       this.activateGuestStreamCbk(this.media);
-      this.updateMixVolume();
     } else {
       this.deactivateGuestStreamCbk(this.media);
     }
   }
 
-  setMixVolume(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.mixVolume = Number(input.value);
-    this.updateMixVolume();
-  }
-
-  toggleAudioMixer(): void {
-    this.audioMixerOpen = !this.audioMixerOpen;
-  }
-
   private getVideoElement(): HTMLVideoElement {
     return this.videoRef.nativeElement;
-  }
-
-  private updateMixVolume(): void {
-    this.mixer.setVolume(`video-${this.media.streamId}`, this.mixVolume);
   }
 
   private isSelected(): boolean {

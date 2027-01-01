@@ -1,3 +1,4 @@
+import {ConnectedPosition} from '@angular/cdk/overlay';
 import {
   AfterViewInit,
   Component,
@@ -53,6 +54,106 @@ import {StreamSettingsComponent} from '../stream-settings/stream-settings.compon
   standalone: false
 })
 export class LobbyComponent implements OnInit, AfterViewInit, OnChanges, OnDestroy {
+  audioMixerOpen = false;
+  readonly audioSourceSlots = [0, 1, 2, 3, 4];
+  mixerPosition?: {left: number; top: number};
+  private mixerDrag?: {pointer: number; x: number; y: number};
+  private mixerPopup?: Window;
+  private mixerAnchor?: Comment;
+  private detachedMixer?: HTMLElement;
+  private readonly returnMixer = () => this.dockMixer(false);
+  private readonly closeMixerPopup = () => this.mixerPopup?.close();
+
+  get mixerDetached(): boolean { return !!this.mixerPopup; }
+
+  startMixerMove(event: PointerEvent, panel: HTMLElement): void {
+    if (this.mixerDetached || event.button !== 0) return;
+    const rect = panel.getBoundingClientRect();
+    this.mixerDrag = {pointer: event.pointerId, x: event.clientX - rect.left, y: event.clientY - rect.top};
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  moveMixer(event: PointerEvent, panel: HTMLElement): void {
+    if (this.mixerDrag?.pointer !== event.pointerId) return;
+    this.mixerPosition = {
+      left: Math.max(8, Math.min(event.clientX - this.mixerDrag.x, window.innerWidth - panel.offsetWidth - 8)),
+      top: Math.max(8, Math.min(event.clientY - this.mixerDrag.y, window.innerHeight - panel.offsetHeight - 8)),
+    };
+  }
+
+  endMixerMove(): void { this.mixerDrag = undefined; }
+
+  detachMixer(panel: HTMLElement): void {
+    const popup = window.open('', '_blank', 'popup=yes,width=680,height=380');
+    if (!popup) {
+      this.audioMixerError = 'Allow pop-ups to detach the mixer.';
+      return;
+    }
+    this.audioMixerError = '';
+    this.endMixerMove();
+    this.mixerPopup = popup;
+    this.detachedMixer = panel;
+    try {
+      popup.document.title = 'Audio · Shig';
+      for (const style of document.querySelectorAll('style, link[rel="stylesheet"]')) {
+        const copy = style.cloneNode(true) as HTMLElement;
+        if (style instanceof HTMLLinkElement && copy instanceof HTMLLinkElement) copy.href = style.href;
+        popup.document.head.appendChild(copy);
+      }
+      popup.document.documentElement.setAttribute('data-bs-theme', document.documentElement.getAttribute('data-bs-theme') ?? 'light');
+      this.mixerAnchor = document.createComment('lobby audio panel');
+      panel.before(this.mixerAnchor);
+      popup.document.body.append(panel);
+      popup.addEventListener('pagehide', this.returnMixer);
+      window.addEventListener('pagehide', this.closeMixerPopup);
+    } catch {
+      this.dockMixer();
+      this.audioMixerError = 'Could not open the detached mixer.';
+    }
+  }
+
+  dockMixer(closeWindow = true): void {
+    const popup = this.mixerPopup;
+    this.mixerPopup = undefined;
+    popup?.removeEventListener('pagehide', this.returnMixer);
+    window.removeEventListener('pagehide', this.closeMixerPopup);
+    if (this.detachedMixer) this.mixerAnchor?.replaceWith(this.detachedMixer);
+    this.detachedMixer = undefined;
+    this.mixerAnchor = undefined;
+    if (closeWindow) popup?.close();
+    this.cdr.markForCheck();
+  }
+
+  closeMixer(): void {
+    this.dockMixer();
+    this.endMixerMove();
+    this.audioMixerOpen = false;
+  }
+
+  audioMixerError = '';
+  audioInputPending = false;
+
+  async addMixerInput(): Promise<void> {
+    if (this.audioInputPending) return;
+    this.audioMixerError = '';
+    this.audioInputPending = true;
+    try {
+      await this.mixer.addAudioInput();
+    } catch {
+      this.audioMixerError = 'Could not add a microphone. Check browser permissions and join the lobby.';
+    } finally {
+      this.audioInputPending = false;
+    }
+  }
+
+  async selectMixerSource(id: string): Promise<void> {
+    this.audioMixerError = '';
+    try {
+      await this.mixer.selectListeningSource(id);
+    } catch {
+      this.audioMixerError = 'Could not start headphone monitoring.';
+    }
+  }
   @ViewChild(RecordingControlsComponent) recordingControls?: RecordingControlsComponent;
   @ViewChild(StreamSettingsComponent) streamSettings?: StreamSettingsComponent;
   private readonly log = createLogger('LobbyComponent');
@@ -91,8 +192,10 @@ export class LobbyComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
     return started$.pipe(distinctUntilChanged(), switchMap(started =>
       started === null ? of(null) : timer(0, 1000).pipe(map(() => {
         const seconds = Math.max(0, Math.floor((Date.now() - started) / 1000));
-        return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+        const hours = Math.floor(seconds / 3600);
+        const minutesAndSeconds = [Math.floor(seconds / 60) % 60, seconds % 60]
           .map(part => String(part).padStart(2, '0')).join(':');
+        return hours > 0 ? `${hours}:${minutesAndSeconds}` : minutesAndSeconds;
       })),
     ));
   }
@@ -102,7 +205,11 @@ export class LobbyComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
     if (value !== this.state) this.liveSince$.next(value === 'online' ? Date.now() : null);
   }
   liveActionBusy = false;
-  startPanelCollapsed = true;
+  recordOptionsOpen = false;
+  readonly recordOptionsPositions: ConnectedPosition[] = [
+    {originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -8},
+    {originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 8},
+  ];
   private replayOverride?: boolean;
   get saveReplay(): boolean {
     return this.replayOverride ?? this.recordingControls?.recordReplaysByDefault ?? false;
@@ -155,7 +262,7 @@ export class LobbyComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
     private devices: MediaDeviceManager,
     private streamService: StreamService,
     private lobbyService: LobbyService,
-    private mixer: StreamMixerService,
+    public readonly mixer: StreamMixerService,
     private params: ParameterService,
     private location: Location,
     private relay: RelayService,
@@ -336,7 +443,7 @@ export class LobbyComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
         .then(name => this.lobbyService.join(streams, this.channelUuid!, this.streamUuid!, this.config, name || 'Guest'))
           .then(() => {
             if (!this.destroyed) {
-              this.startPanelCollapsed = true;
+              this.recordOptionsOpen = false;
               this.isInLobby = true;
             }
           })
@@ -468,7 +575,7 @@ export class LobbyComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
         .subscribe(response => {
           if (!response) return;
           this.replayOverride = undefined;
-          this.startPanelCollapsed = true;
+          this.recordOptionsOpen = false;
           this.state = 'online';
           if (saveReplay) this.recordingControls?.startForBroadcast();
         });
@@ -487,7 +594,7 @@ export class LobbyComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
         .subscribe(response => {
           if (response) {
             this.state = 'offline';
-            this.startPanelCollapsed = true;
+            this.recordOptionsOpen = false;
             this.recordingControls?.refreshReplays();
           }
         });
@@ -521,6 +628,7 @@ export class LobbyComponent implements OnInit, AfterViewInit, OnChanges, OnDestr
   }
 
   ngOnDestroy(): void {
+    this.dockMixer();
     this.finishAction(false);
     this.destroyed = true;
     this.presencePolling$.next(false);

@@ -56,6 +56,7 @@ export class StreamSettingsComponent {
   }
 
   @Input() centered = false;
+  @Input() compactTrigger = false;
   @Input() devicesEnabled = false;
   @Input() editorProvider?: () => StreamLayoutEditorComponent | undefined;
   get editor(): StreamLayoutEditorComponent | undefined {
@@ -63,11 +64,13 @@ export class StreamSettingsComponent {
   }
   @Input() streamUuid?: string;
   @Input() userUuid?: string;
+  @Input() recordingPreferenceTemplate?: TemplateRef<unknown>;
   @Input() videosTemplate?: TemplateRef<unknown>;
   open = false;
-  activeTab = 'layout';
+  activeTab = 'stream';
   newReplay = false;
   get tabs(): SettingsTab[] { return [
+    {id: 'stream', label: 'Stream', icon: 'bi-broadcast'},
     {id: 'layout', label: 'Layout', icon: 'bi-grid'},
     {id: 'overlay', label: 'Overlay', icon: 'bi-layers'},
     {id: 'guests', label: 'Guests', icon: 'bi-person-plus'},

@@ -41,11 +41,88 @@ export class StreamMixerService {
   private sceneSlotIds: Array<string | undefined> = [undefined, undefined, undefined, undefined];
   private videoElements: Map<string, HTMLVideoElement> = new Map<string, HTMLVideoElement>();
   private mediaStreams: Map<string, MediaStream> = new Map<string, MediaStream>();
+  private captureSources = new Map<string, {name: string; stream: MediaStream}>();
+  private monitorGains = new Map<string, GainNode>();
+  private monitorMaster?: GainNode;
+  private streamMaster?: GainNode;
+  private streamMonitor?: GainNode;
+  private monitorVolumes = new Map<string, number>();
+  listeningTo = 'livestream';
+  monitorOutput = 1;
+  streamOutput = 1;
+
+  setMonitorOutput(value: number): void {
+    this.monitorOutput = this.clamp(value, 0, 1);
+    this.updateListeningGains();
+  }
+
+  private updateListeningGains(): void {
+    if (!this.audioContext) return;
+    const time = this.audioContext.currentTime;
+    this.streamMonitor?.gain.setTargetAtTime(this.listeningTo === 'livestream' ? this.monitorOutput : 0, time, .02);
+    for (const [id, gain] of this.monitorGains) {
+      gain.gain.setTargetAtTime(this.listeningTo === id ? this.monitorVolumes.get(id) ?? 1 : 0, time, .02);
+    }
+  }
+
+  async addAudioInput(): Promise<void> {
+    const context = this.audioContext;
+    if (!context) throw new Error('Join the lobby before adding audio inputs.');
+    const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    if (this.audioContext !== context) {
+      stream.getTracks().forEach(track => track.stop());
+      throw new Error('Join the lobby before adding audio inputs.');
+    }
+    const id = 'audio-' + stream.id;
+    this.captureSources.set(id, {name: stream.getAudioTracks()[0]?.label || 'Microphone', stream});
+    this.connectAudioSource(id, stream);
+  }
+
+  removeAudioInput(id: string): void {
+    this.captureSources.get(id)?.stream.getTracks().forEach(track => track.stop());
+    this.captureSources.delete(id);
+    if (this.listeningTo === id) this.listenToLivestream();
+    this.monitorVolumes.delete(id);
+    this.disconnectAudioSource(id);
+    this.volumeById.delete(id);
+    this.mutedAudioIds.delete(id);
+  }
+
+  async selectListeningSource(id: string): Promise<void> {
+    const context = this.audioContext;
+    if (!context || (id !== 'livestream' && !this.monitorGains.has(id))) return;
+    const selection = id;
+    this.listeningTo = selection;
+    this.updateListeningGains();
+    try {
+      await context.resume();
+    } catch (error) {
+      if (this.audioContext === context && this.listeningTo === selection) this.listenToLivestream();
+      throw error;
+    }
+  }
+
+  private listenToLivestream(): void {
+    this.listeningTo = 'livestream';
+    this.updateListeningGains();
+  }
+
+  setMonitorVolume(id: string, value: number): void {
+    this.monitorVolumes.set(id, this.clamp(value, 0, 2));
+    this.updateListeningGains();
+  }
+
+  setStreamOutput(value: number): void {
+    this.streamOutput = value;
+    if (this.audioContext) this.streamMaster?.gain.setTargetAtTime(value, this.audioContext.currentTime, .02);
+  }
+
   private audioContext: AudioContext | undefined;
   private audioDestination: MediaStreamAudioDestinationNode | undefined;
   private audioSources: Map<string, MediaStreamAudioSourceNode> = new Map<string, MediaStreamAudioSourceNode>();
   private audioGains: Map<string, GainNode> = new Map<string, GainNode>();
   private sceneAudioIds = new Set<string>();
+  private mutedAudioIds = new Set<string>();
   private volumeById: Map<string, number> = new Map<string, number>();
   private silentAudioSource: ConstantSourceNode | undefined;
   private silentAudioGain: GainNode | undefined;
@@ -145,6 +222,7 @@ export class StreamMixerService {
     const stream = video.srcObject as MediaStream | null;
     if (stream) {
       this.mediaStreams.set(id, stream);
+      if (this.audioSources.get(id)?.mediaStream !== stream) this.disconnectAudioSource(id);
       this.connectAudioSource(id, stream);
     }
   }
@@ -163,6 +241,7 @@ export class StreamMixerService {
 
   unregisterSceneSource(videoId: string): void {
     this.sceneSources.delete(videoId);
+    if (this.listeningTo === videoId && !this.mediaStreams.has(videoId)) this.listenToLivestream();
     const slot = this.sceneSlotIds.indexOf(videoId);
     if (slot !== -1) this.sceneSlotIds[slot] = undefined;
     this.syncSceneAudio();
@@ -181,11 +260,13 @@ export class StreamMixerService {
   removeStream(videoId: string): void {
     for (const [id, node] of this.nodes) {
       if (node.videoId === videoId) {
+        if (this.listeningTo === id && !this.sceneSources.has(id)) this.listenToLivestream();
         this.nodes.delete(id);
         this.videoElements.delete(videoId);
         this.mediaStreams.delete(id);
         this.disconnectAudioSource(id);
         this.volumeById.delete(id);
+        this.mutedAudioIds.delete(id);
         this.syncSceneAudio();
         break;
       }
@@ -205,7 +286,7 @@ export class StreamMixerService {
     const normalizedVolume = this.clamp(volume, 0, 2);
     this.volumeById.set(videoId, normalizedVolume);
     this.audioGains.get(videoId)?.gain.setTargetAtTime(
-      normalizedVolume,
+      this.mutedAudioIds.has(videoId) ? 0 : normalizedVolume,
       this.audioContext?.currentTime ?? 0,
       0.01,
     );
@@ -248,18 +329,44 @@ export class StreamMixerService {
   setScene(choice: SceneChoice | undefined, pictureInPicture?: PictureInPicture): void {
     this.sceneChoice = choice;
     this.pictureInPicture = pictureInPicture;
-    this.syncSceneAudio();
+  }
+
+  get audioOutput(): MediaStream | null {
+    return this.audioDestination?.stream ?? null;
+  }
+
+  getAudioChannels() {
+    const sources = new Map([...this.sceneSources, ...this.nodes]);
+    const inputs = [
+      ...Array.from(sources.values(), node => ({id: node.id, name: node.name,
+        stream: this.mediaStreams.get(node.id) ?? node.video.srcObject as MediaStream | null, audioOnly: false})),
+      ...Array.from(this.captureSources, ([id, source]) => ({id, ...source, audioOnly: true}))
+    ];
+    return inputs.flatMap(node => {
+      const stream = node.stream;
+      if (!stream?.getAudioTracks().length) return [];
+      return [{id: node.id, name: node.name, stream, volume: this.volumeById.get(node.id) ?? 1,
+        muted: this.mutedAudioIds.has(node.id), audioOnly: node.audioOnly, canListen: this.monitorGains.has(node.id), monitor: this.monitorVolumes.get(node.id) ?? 1}];
+    });
+  }
+
+  isAudioMuted(id: string): boolean { return this.mutedAudioIds.has(id); }
+
+  toggleAudioMute(id: string): void {
+    if (!this.mutedAudioIds.delete(id)) this.mutedAudioIds.add(id);
+    this.setVolume(id, this.volumeById.get(id) ?? 1);
   }
 
   private syncSceneAudio(): void {
     for (const id of this.sceneAudioIds) {
+      if (this.sceneSources.has(id) && !this.mediaStreams.has(id)) continue;
       if (!this.mediaStreams.has(id)) this.disconnectAudioSource(id);
+      this.sceneAudioIds.delete(id);
     }
-    this.sceneAudioIds.clear();
-    if (!this.sceneChoice) return;
-    for (const node of this.getDisplayedNodes()) {
+    for (const node of this.sceneSources.values()) {
       if (this.mediaStreams.has(node.id)) continue;
       const stream = node.video.srcObject as MediaStream | null;
+      if (this.audioSources.get(node.id)?.mediaStream !== stream) this.disconnectAudioSource(node.id);
       if (stream) {
         this.connectAudioSource(node.id, stream);
         this.sceneAudioIds.add(node.id);
@@ -623,6 +730,15 @@ export class StreamMixerService {
 
     if (this.audioDestination === undefined) {
       this.audioDestination = this.audioContext.createMediaStreamDestination();
+      this.streamMaster = this.audioContext.createGain();
+      this.streamMaster.gain.value = this.streamOutput;
+      this.streamMaster.connect(this.audioDestination);
+      this.monitorMaster = this.audioContext.createGain();
+      this.streamMonitor = this.audioContext.createGain();
+      this.streamMonitor.gain.value = this.listeningTo === 'livestream' ? this.monitorOutput : 0;
+      this.streamMaster.connect(this.streamMonitor);
+      this.streamMonitor.connect(this.monitorMaster);
+      this.monitorMaster.connect(this.audioContext.destination);
       this.connectSilentAudioSource();
     }
 
@@ -639,10 +755,15 @@ export class StreamMixerService {
 
     const source = this.audioContext.createMediaStreamSource(stream);
     const gain = this.audioContext.createGain();
-    gain.gain.value = this.volumeById.get(id) ?? 1;
+    gain.gain.value = this.mutedAudioIds.has(id) ? 0 : (this.volumeById.get(id) ?? 1);
 
     source.connect(gain);
-    gain.connect(this.audioDestination);
+    gain.connect(this.streamMaster!);
+    const monitor = this.audioContext.createGain();
+    monitor.gain.value = this.listeningTo === id ? this.monitorVolumes.get(id) ?? 1 : 0;
+    source.connect(monitor);
+    monitor.connect(this.monitorMaster!);
+    this.monitorGains.set(id, monitor);
 
     this.audioSources.set(id, source);
     this.audioGains.set(id, gain);
@@ -674,6 +795,8 @@ export class StreamMixerService {
 
     this.audioGains.get(id)?.disconnect();
     this.audioGains.delete(id);
+    this.monitorGains.get(id)?.disconnect();
+    this.monitorGains.delete(id);
   }
 
   private getAudioContext(): AudioContext {
@@ -682,11 +805,22 @@ export class StreamMixerService {
   }
 
   private releaseAudio(): void {
+    for (const id of this.captureSources.keys()) this.removeAudioInput(id);
+    this.monitorGains.forEach(gain => gain.disconnect());
+    this.monitorGains.clear();
+    this.monitorMaster?.disconnect();
+    this.streamMaster?.disconnect();
+    this.monitorMaster = this.streamMaster = undefined;
+    this.streamMonitor?.disconnect();
+    this.streamMonitor = undefined;
+    this.monitorVolumes.clear();
+    this.listeningTo = 'livestream';
     this.audioSources.forEach(source => source.disconnect());
     this.audioSources.clear();
     this.audioGains.forEach(gain => gain.disconnect());
     this.audioGains.clear();
     this.volumeById.clear();
+    this.mutedAudioIds.clear();
 
     this.silentAudioSource?.stop();
     this.silentAudioSource?.disconnect();

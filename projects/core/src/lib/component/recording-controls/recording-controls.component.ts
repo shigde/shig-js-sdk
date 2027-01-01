@@ -15,20 +15,33 @@ import {LocalStoreService} from '../../provider/local-store.service';
   host: {'[class.embedded]': 'embedded'},
   template: `
     @if (!embedded) { <ng-container [ngTemplateOutlet]="panel"></ng-container> }
-    <ng-template #panel>
-    <section class="recording-controls settings-section" [class.in-settings]="embedded" aria-label="Replays">
+    <ng-template #recordingPreference>
       @if (automatic && userUuid) {
-        <h3 class="settings-heading settings-heading-overlay"><i class="bi bi-sliders" aria-hidden="true"></i>Replay Settings</h3>
-        <div class="settings-box mb-3">
+        <section class="settings-card" aria-label="Recording">
+          <header class="settings-card-header">
+            <h3><i class="bi bi-sliders" aria-hidden="true"></i>Recording</h3>
+            <p>Choose whether to record by default when going live.</p>
+          </header>
+          <div class="settings-card-body">
           <label class="form-check form-switch d-flex align-items-center justify-content-between gap-3 ps-0 mb-0">
             <span class="form-check-label">Always record when going live</span>
             <input #replayDefault type="checkbox" role="switch"
                    class="form-check-input ms-0 mt-0 flex-shrink-0" [checked]="recordReplaysByDefault"
                    (change)="setReplayDefault(replayDefault.checked)">
           </label>
-        </div>
+          </div>
+        </section>
       }
-      <h3 class="settings-heading settings-heading-replay"><i class="bi bi-collection-play" aria-hidden="true"></i>Replays</h3>
+    </ng-template>
+    <ng-template #panel>
+    <section class="recording-controls settings-section" [class.in-settings]="embedded" aria-label="Replays">
+      @if (!embedded) { <ng-container [ngTemplateOutlet]="recordingPreference"></ng-container> }
+      <section class="settings-card" aria-label="Recorded streams">
+        <header class="settings-card-header">
+          <h3><i class="bi bi-collection-play" aria-hidden="true"></i>Replays</h3>
+          <p>Open and manage recordings of this stream.</p>
+        </header>
+        <div class="settings-card-body">
       @if (error) { <p class="recording-error" role="alert">{{ error }}</p> }
       @if (listError) {
         <p class="recording-error" role="alert">{{ listError }}</p>
@@ -39,7 +52,7 @@ import {LocalStoreService} from '../../provider/local-store.service';
       } @else if (replaysLoaded) {
         <ol class="replay-list">
           @for (item of replays; track item.uuid; let index = $index) {
-            <li class="replay-item settings-box">
+            <li class="replay-item">
               <div class="replay-heading">
                 <h4>Replay {{ index + 1 }}</h4>
                 <span class="replay-status" [class.recording-error]="item.status === 'failed'" role="status">
@@ -96,6 +109,8 @@ import {LocalStoreService} from '../../provider/local-store.service';
           }
         </ol>
       }
+        </div>
+      </section>
     </section>
     </ng-template>
   `,
@@ -106,6 +121,7 @@ import {LocalStoreService} from '../../provider/local-store.service';
     .recording-controls { padding:1rem; border:1px solid var(--bs-border-color,#555); border-radius:.5rem; }
     .recording-controls.in-settings { padding:0; border:0; }
     h3 { font-size:1.1rem; margin:0 0 .7rem; }
+    .replay-item + .replay-item { border-top: 1px solid var(--bs-border-color); padding-top: 12px; }
     .replay-list { display:grid; gap:12px; list-style:none; margin:0; padding:0; }
     .replay-heading { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; }
     h4 { margin:0; font-size:1rem; }
@@ -130,6 +146,7 @@ export class RecordingControlsComponent implements OnChanges, OnDestroy {
   @Input() embedded = false;
   @Input() automatic = false;
   @Input() userUuid?: string;
+  @ViewChild('recordingPreference', {static: true}) recordingPreference!: TemplateRef<unknown>;
   @ViewChild('panel', {static: true}) panel!: TemplateRef<unknown>;
   @Output() recordingChange = new EventEmitter<MediaRecording>();
   @Output() recordingStopped = new EventEmitter<void>();
