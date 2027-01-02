@@ -36,3 +36,27 @@ export interface FollowRequestPage {
   offset: number;
   limit: number;
 }
+
+export interface FollowerPage {
+  followers: FollowRequestActor[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
+export interface FederatedServer {
+  name: string;
+  domain: string;
+  actor_id?: string;
+  handle?: string;
+}
+
+export interface FollowingServer extends FederatedServer {
+  status: 'pending' | 'accepted' | 'rejected' | 'delivery_failed';
+}
+
+export interface FollowingPage {
+  following: FollowingServer[];
+  offset: number;
+  next_offset: number | null;
+}

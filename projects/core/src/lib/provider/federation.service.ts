@@ -1,7 +1,7 @@
 import {Injectable} from '@angular/core';
 import {HttpClient, HttpContext, HttpErrorResponse, HttpHeaders} from '@angular/common/http';
 import {map, Observable, takeWhile, throwError} from 'rxjs';
-import {ApiResponse, FollowRequest, FollowRequestPage} from '../entities';
+import {ApiResponse, FederatedServer, FollowerPage, FollowingPage, FollowingServer, FollowRequest, FollowRequestPage} from '../entities';
 import {ParameterService} from './parameter.service';
 import {PollingService, PollState} from './polling.service';
 
@@ -15,6 +15,41 @@ export class FederationService {
   /** Pending requests only, oldest first; the server supplies the page limit and total. */
   getPendingFollowRequests(offset = 0): Observable<FollowRequestPage> {
     return this.pending(offset);
+  }
+
+  getFollowers(offset = 0): Observable<FollowerPage> {
+    if (!Number.isSafeInteger(offset) || offset < 0) return throwError(() => new RangeError('Invalid offset'));
+    return this.http.get<ApiResponse<FollowerPage>>(`${this.params.API_PREFIX}/admin/federation/followers`, {
+      headers: this.headers, params: {offset},
+    }).pipe(map(response => response.data));
+  }
+
+  searchServer(domain: string): Observable<FederatedServer> {
+    return this.http.get<ApiResponse<FederatedServer>>(`${this.params.API_PREFIX}/admin/federation/search`, {
+      headers: this.headers, params: {domain: domain.trim()},
+    }).pipe(map(response => response.data));
+  }
+
+  followServer(domain: string, actor_id?: string): Observable<FollowingServer> {
+    return this.http.post<ApiResponse<FollowingServer>>(
+      `${this.params.API_PREFIX}/admin/federation/following`, {domain, actor_id}, {headers: this.headers},
+    ).pipe(map(response => response.data));
+  }
+
+  watchFollowing(offset = 0, confirmed?: boolean): Observable<PollState<FollowingPage>> {
+    if (!Number.isSafeInteger(offset) || offset < 0) return throwError(() => new RangeError('Invalid offset'));
+    return this.polling.watch({
+      key: `admin-federation-following:${offset}${confirmed === undefined ? '' : ':' + confirmed}`,
+      intervalMs: 5000, requiresSession: true,
+      load: context => this.http.get<ApiResponse<FollowingPage>>(
+        `${this.params.API_PREFIX}/admin/federation/following`, {
+          headers: this.headers, params: confirmed === undefined ? {offset} : {offset, confirmed}, context,
+        },
+      ).pipe(map(response => response.data)),
+    }).pipe(
+      map(state => this.fatal(state.error) ? {...state, data: null, loading: false} : state),
+      takeWhile(state => !this.fatal(state.error), true),
+    );
   }
 
   getFollowRequest(id: number): Observable<FollowRequest> {
